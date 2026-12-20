@@ -1,5 +1,6 @@
 import prisma from "../lib/prisma";
 import { hashPassword } from "../lib/password";
+import { crearPlantillaData, PLANTILLA_GENERICA } from "../lib/hoja-vida";
 
 /**
  * Semilla de InspeCheck.
@@ -7,8 +8,8 @@ import { hashPassword } from "../lib/password";
  * - No borra datos: se puede ejecutar en cada despliegue sin riesgo.
  * - Crea los usuarios iniciales solo si no existen, con las claves del .env
  *   (SEED_ADMIN_PASSWORD, SEED_USUARIO_PASSWORD, SEED_INGENIERO_PASSWORD).
- * - Si no hay ningún tipo de equipo, crea uno genérico ("Equipo general")
- *   para poder registrar equipos desde el primer día.
+ * - Si no hay ningún tipo de equipo, crea uno genérico ("Equipo general"),
+ *   con una hoja de vida genérica, para registrar equipos desde el primer día.
  * - Con SEED_DEMO=1 crea además datos de ejemplo, solo si no hay ubicaciones.
  */
 
@@ -48,8 +49,13 @@ async function sembrarUsuarios() {
 async function sembrarTipoGenerico() {
   const existente = await prisma.tipoEquipo.findFirst({ orderBy: { id: "asc" } });
   if (existente) return existente;
-  const tipo = await prisma.tipoEquipo.create({ data: TIPO_GENERICO });
-  console.log(`Tipo de equipo "${tipo.nombre}" creado.`);
+  const tipo = await prisma.tipoEquipo.create({
+    data: {
+      ...TIPO_GENERICO,
+      plantillaHojaVida: { create: crearPlantillaData(PLANTILLA_GENERICA) },
+    },
+  });
+  console.log(`Tipo de equipo "${tipo.nombre}" creado, con su hoja de vida.`);
   return tipo;
 }
 
