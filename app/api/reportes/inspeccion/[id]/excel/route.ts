@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import ExcelJS from "exceljs";
 import path from "path";
 import fs from "fs";
+import { BRAND } from "@/lib/brand";
 
 export async function GET(
   request: Request,
@@ -172,7 +173,7 @@ export async function GET(
       // Rellenar Datos Fijos (Metadatos de la Jornada)
       // C3 = Planta, K3 = Zona, R3 = Fecha, W3 = Turno, AC3 = Inspector, A6 = UBICACION: {nombre}
       sheet.getCell("C3").value = "Planta"; // Fijo
-      sheet.getCell("K3").value = "SIGIC"; // Fijo
+      sheet.getCell("K3").value = BRAND.nombre; // Fijo
       sheet.getCell("R3").value = fechaFormateada;
       sheet.getCell("W3").value = "DIARIO"; // Turno Fijo
       sheet.getCell("AC3").value = jornada.usuario.user.toUpperCase();

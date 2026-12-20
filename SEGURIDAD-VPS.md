@@ -1,4 +1,4 @@
-# Seguridad VPS — SIGIC
+# Seguridad VPS — InspeCheck
 
 Guía paso a paso para exponer la app vía dominio (sin `IP:3000`), protegerla de ataques DDoS/fuerza bruta, y cerrar el servidor al mínimo necesario.
 
@@ -67,7 +67,7 @@ Una vez que los certificados ya están creados en el VPS, configuramos el sitio 
 Crear configuración del sitio:
 
 ```bash
-sudo nano /etc/nginx/sites-available/checkdiario
+sudo nano /etc/nginx/sites-available/inspecheck
 ```
 
 Pegar (ajustar `tudominio.com`):
@@ -99,7 +99,7 @@ server {
 Activar el sitio, probar la configuración (que ahora pasará sin errores) y reiniciar el servicio:
 
 ```bash
-sudo ln -s /etc/nginx/sites-available/sigic /etc/nginx/sites-enabled/
+sudo ln -s /etc/nginx/sites-available/inspecheck /etc/nginx/sites-enabled/
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t
 sudo systemctl restart nginx
@@ -113,7 +113,7 @@ En `docker-compose.yml` del VPS:
 
 ```yaml
   nextjs:
-    image: ghcr.io/sergioescalonab/sigic:latest
+    image: ghcr.io/roa26/inspecheck:latest
     ports:
       - "127.0.0.1:3000:3000"   # antes: "3000:3000"
 ```

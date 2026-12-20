@@ -43,3 +43,7 @@ next-env.d.ts
 /app/generated/prisma
 
 /notas.txt
+!.env.example
+
+# configuración local de docker
+docker-compose.override.yml

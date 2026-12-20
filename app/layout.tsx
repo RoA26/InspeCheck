@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { BRAND } from "@/lib/brand";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import AuthProvider from "./providers/AuthProvider";
@@ -23,8 +24,8 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "InspeCheck - Inspección y gestión de equipos",
-  description: "Sistema de inspección y gestión de equipos",
+  title: `${BRAND.nombre} - ${BRAND.descripcion}`,
+  description: BRAND.descripcion,
 };
 
 export default function RootLayout({

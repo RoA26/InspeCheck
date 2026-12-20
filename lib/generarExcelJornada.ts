@@ -2,6 +2,7 @@ import prisma from "@/lib/prisma";
 import ExcelJS from "exceljs";
 import path from "path";
 import fs from "fs";
+import { BRAND } from "@/lib/brand";
 
 export async function generarExcelJornada(jornadaId: number) {
   const jornada = await prisma.jornadasInspeccion.findUnique({
@@ -92,7 +93,7 @@ export async function generarExcelJornada(jornadaId: number) {
     });
 
     sheet.getCell("C3").value = "Planta";
-    sheet.getCell("K3").value = "SIGIC";
+    sheet.getCell("K3").value = BRAND.nombre;
     sheet.getCell("R3").value = fechaFormateada;
     sheet.getCell("W3").value = "DIARIO";
     sheet.getCell("AC3").value = jornada.usuario.user.toUpperCase();

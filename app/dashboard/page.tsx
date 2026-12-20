@@ -16,6 +16,7 @@ import {
   Search,
   Laptop
 } from "lucide-react";
+import { BRAND } from "@/lib/brand";
 
 type KPI = {
   totalCanones: number;
@@ -153,7 +154,7 @@ export default function DashboardPage() {
             </span>
           </div>
           <h1 className="text-2xl font-black text-slate-800 mt-1 tracking-tight">
-            Dashboard de Monitoreo SIGIC
+            Dashboard de Monitoreo {BRAND.nombre}
           </h1>
           <p className="text-slate-500 text-xs mt-0.5">
             Información operativa en tiempo real para la toma de decisiones inmediatas.

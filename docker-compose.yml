@@ -1,4 +1,4 @@
-name: SIGIC
+name: inspecheck
 services:
   postgres:
     image: postgres:17
@@ -7,7 +7,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-    container_name: postgres-db-SIGIC
+    container_name: inspecheck-db
     restart: unless-stopped
     env_file:
       - .env
@@ -24,7 +24,7 @@ services:
     build:
       context: .
       target: builder
-    container_name: prisma-migrate-SIGIC
+    container_name: inspecheck-migrate
     env_file:
       - .env
     depends_on:
@@ -37,7 +37,7 @@ services:
     build:
       context: .
       target: runner
-    container_name: next-app-SIGIC
+    container_name: inspecheck-app
     restart: unless-stopped
     depends_on:
       migrate:

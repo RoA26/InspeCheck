@@ -5,6 +5,7 @@ import React, { useState } from "react";
 import { Sidebar } from "./Sidebar";
 import { Navbar } from "./Navbar";
 import { usePathname } from "next/navigation";
+import { BRAND } from "@/lib/brand";
 
 // Interfaz para las propiedades del layout wrapper
 export const LayoutWrapper = ({ children }: { children: React.ReactNode }) => {
@@ -63,7 +64,7 @@ export const LayoutWrapper = ({ children }: { children: React.ReactNode }) => {
 
         {/* Footer */}
         <footer className="py-2.5 px-8 bg-white border-t border-gray-200 text-center text-xs text-gray-400">
-          <p>© {new Date().getFullYear()} SIGIC — Sistema Integral de Gestión de Cañones</p>
+          <p>© {new Date().getFullYear()} {BRAND.nombre} — {BRAND.descripcion}</p>
         </footer>
       </div>
     </div>

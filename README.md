@@ -58,7 +58,7 @@ const nextConfig: NextConfig = {
 ## docker-compose.yml (LOCAL — con build)
 
 ```yaml
-name: SIGIC
+name: inspecheck
 services:
   postgres:
     image: postgres:17
@@ -67,7 +67,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-    container_name: postgres-db-SIGIC
+    container_name: inspecheck-db
     restart: unless-stopped
     env_file:
       - .env
@@ -84,7 +84,7 @@ services:
     build:
       context: .
       target: builder
-    container_name: prisma-migrate-SIGIC
+    container_name: inspecheck-migrate
     env_file:
       - .env
     depends_on:
@@ -97,7 +97,7 @@ services:
     build:
       context: .
       target: runner
-    container_name: next-app-SIGIC
+    container_name: inspecheck-app
     restart: unless-stopped
     depends_on:
       migrate:
@@ -129,7 +129,7 @@ volumes:
 > O agrega un servicio `migrate` similar al de `docker-compose.yml` local.
 
 ```yaml
-name: SIGIC
+name: inspecheck
 services:
   postgres:
     image: postgres:17
@@ -138,7 +138,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-    container_name: postgres-db-SIGIC
+    container_name: inspecheck-db
     restart: unless-stopped
     env_file: [.env]
     environment:
@@ -151,8 +151,8 @@ services:
       - postgres_data:/var/lib/postgresql/data
 
   nextjs:
-    image: ghcr.io/sergioescalonab/sigic:latest
-    container_name: next-app-SIGIC
+    image: ghcr.io/roa26/inspecheck:latest
+    container_name: inspecheck-app
     restart: unless-stopped
     depends_on:
       postgres:
@@ -170,17 +170,17 @@ volumes:
 
 ---
 
-## .env (ejemplo)
+## .env
 
-```
-PG_HOST=postgres
-PG_PORT=5432
-PG_USER=tu_usuario
-PG_PASSWORD=tu_password
-PG_DATABASE=tu_basededatos
-DATABASE_URL=postgresql://tu_usuario:tu_password@postgres:5432/tu_basededatos
-JWT_SECRET=tu_secreto
-```
+Copia `.env.example` como `.env` y cambia todos los valores. Lo mínimo:
+
+- `PG_*` y `DATABASE_URL`: credenciales de Postgres.
+- `JWT_SECRET`: firma de las sesiones. Genera una con `openssl rand -base64 48`.
+- `SEED_ADMIN_PASSWORD`, `SEED_USUARIO_PASSWORD`, `SEED_INGENIERO_PASSWORD`: claves de los usuarios iniciales (mínimo 8 caracteres). La semilla solo crea un usuario si todavía no existe y nunca borra datos, así que es seguro que corra en cada despliegue.
+- `SEED_DEMO=1` crea equipos y ubicaciones de ejemplo en una base vacía.
+- `COOKIE_SECURE=true` cuando la app se sirve por HTTPS.
+
+Las contraseñas se guardan con hash (bcrypt). Las que vengan en texto plano de una base anterior se convierten solas la próxima vez que ese usuario inicia sesión.
 
 > **`PG_HOST` es el único valor que cambia entre entornos:**
 >
@@ -207,17 +207,17 @@ README.md
 
 ```powershell
 # Login (una sola vez, o cuando expire el token)
-docker login ghcr.io -u sergioescalonab
+docker login ghcr.io -u roa26
 # Password: pegar Personal Access Token (permisos write:packages, read:packages)
 
 # Build (solo etapa runner, liviana)
-docker build -t ghcr.io/sergioescalonab/sigic:latest --target runner .
+docker build -t ghcr.io/roa26/inspecheck:latest --target runner .
 
 # Push
-docker push ghcr.io/sergioescalonab/sigic:latest
+docker push ghcr.io/roa26/inspecheck:latest
 ```
 
-**Nota:** el path de la imagen debe ir en minúsculas (`sergioescalonab`), aunque el usuario real de GitHub tenga mayúsculas.
+**Nota:** el path de la imagen debe ir en minúsculas (`roa26`), aunque el usuario real de GitHub tenga mayúsculas.
 
 ---
 
@@ -225,10 +225,10 @@ docker push ghcr.io/sergioescalonab/sigic:latest
 
 ```powershell
 # 1. Rebuild
-docker build -t ghcr.io/sergioescalonab/sigic:latest --target runner .
+docker build -t ghcr.io/roa26/inspecheck:latest --target runner .
 
 # 2. Push
-docker push ghcr.io/sergioescalonab/sigic:latest
+docker push ghcr.io/roa26/inspecheck:latest
 ```
 
 Si hubo cambios de schema (Prisma), genera la migración local primero:
@@ -255,7 +255,7 @@ El volumen de Postgres (`postgres_data`) nunca se toca con ninguna de las dos va
 ## Cómo actualizar el VPS con el cambio
 
 ```bash
-cd ~/sigic
+cd ~/inspecheck
 docker compose pull
 docker compose up -d
 ```
@@ -267,7 +267,7 @@ Esto baja la imagen nueva y recrea solo `next-app`. **Postgres y su volumen no s
 ### Paso 1: En la VPS — Descargar la nueva versión
 
 ```bash
-cd ~/sigic
+cd ~/inspecheck
 docker compose pull
 docker compose up -d
 ```
@@ -373,7 +373,7 @@ sudo usermod -aG docker $USER
 ### 4. Preparar proyecto
 
 ```bash
-mkdir ~/sigic && cd ~/sigic
+mkdir ~/inspecheck && cd ~/inspecheck
 nano docker-compose.yml   # versión VPS (sin build)
 nano .env                 # PG_HOST=postgres + variables reales del cliente
 ```
@@ -381,7 +381,7 @@ nano .env                 # PG_HOST=postgres + variables reales del cliente
 ### 5. Login a GHCR y levantar
 
 ```bash
-docker login ghcr.io -u sergioescalonab
+docker login ghcr.io -u roa26
 # Password: Personal Access Token
 
 docker compose up -d
@@ -419,7 +419,7 @@ npx prisma db seed
 docker compose up -d              # levantar
 docker compose up -d --build      # levantar reconstruyendo imágenes (tras cambios de código/Dockerfile)
 docker compose logs -f            # logs en tiempo real
-docker exec -it postgres-db psql -U sergio -d checkdiario   # acceso directo a la BD
+docker exec -it inspecheck-db psql -U inspecheck -d inspecheck   # acceso directo a la BD
 docker compose down               # Detiene y elimina los contenedores pero no los datos
 docker compose down -v            # Borra contenedores Y volumen (solo reset local)
 ```
@@ -428,16 +428,16 @@ docker compose down -v            # Borra contenedores Y volumen (solo reset loc
 
 ```bash
 # 1. Crear el respaldo dentro del contenedor
-docker exec postgres-db pg_dump -U sergio -Fc -d checkdiario -f /tmp/checkdiario.backup
+docker exec inspecheck-db pg_dump -U inspecheck -Fc -d inspecheck -f /tmp/inspecheck.backup
 
 # 2. Copiar el respaldo del contenedor a tu PC
-docker cp postgres-db:/tmp/checkdiario.backup "C:\Users\Sergio Luis\Desktop\backup\checkdiario.backup"
+docker cp inspecheck-db:/tmp/inspecheck.backup ./inspecheck.backup
 
 # 3. Copiar un respaldo desde tu PC al contenedor (para restaurar)
-docker cp "C:\Users\Sergio Luis\Desktop\backup\checkdiario.backup" postgres-db:/tmp/checkdiario.backup
+docker cp ./inspecheck.backup inspecheck-db:/tmp/inspecheck.backup
 
 # 4. Restaurar desde el respaldo
-docker exec postgres-db pg_restore -U sergio -d checkdiario --clean --if-exists /tmp/checkdiario.backup
+docker exec inspecheck-db pg_restore -U inspecheck -d inspecheck --clean --if-exists /tmp/inspecheck.backup
 ```
 
 ---

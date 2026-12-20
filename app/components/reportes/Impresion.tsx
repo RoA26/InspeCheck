@@ -1,6 +1,7 @@
 "use client";
 
 import { Download, FileText } from "lucide-react";
+import { BRAND } from "@/lib/brand";
 
 type Ubicacion = {
   id?: number;
@@ -128,7 +129,7 @@ export default function Impresion({ jornada, detalles }: ImpresionProps) {
       <button
         onClick={exportarAExcel}
         className="flex items-center gap-1.5 px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-bold shadow-xs transition-all cursor-pointer"
-        title="Descargar Excel Oficial SIGIC"
+        title={`Descargar Excel oficial ${BRAND.nombre}`}
       >
         <Download size={14} />
         <span>Exportar Excel (Formato Oficial)</span>
@@ -138,7 +139,7 @@ export default function Impresion({ jornada, detalles }: ImpresionProps) {
       <button
         onClick={exportarAPDF}
         className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-lg text-xs font-bold shadow-xs transition-all cursor-pointer border border-slate-600"
-        title="Descargar PDF Oficial SIGIC"
+        title={`Descargar PDF oficial ${BRAND.nombre}`}
       >
         <FileText size={14} />
         <span>Exportar PDF (Formato Oficial)</span>

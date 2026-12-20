@@ -1,11 +1,16 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { hashPassword } from "@/lib/password";
+
+// Nunca se devuelve la contraseña al cliente
+const sinPassword = { password: true } as const;
 
 // Crear endpoint GET para obtener todos los usuarios 
 export async function GET() {
   try {
     const usuarios = await prisma.usuarios.findMany({
       orderBy: { id: "asc" },
+      omit: sinPassword,
     });
     return NextResponse.json(usuarios);
   } catch (error: any) {
@@ -43,10 +48,11 @@ export async function POST(request: Request) {
     const nuevoUsuario = await prisma.usuarios.create({
       data: {
         user: user.trim(),
-        password: password.trim(),
+        password: await hashPassword(password.trim()),
         role,
         activo: true,
       },
+      omit: sinPassword,
     });
 
     return NextResponse.json(nuevoUsuario, { status: 201 });
@@ -73,13 +79,14 @@ export async function PUT(request: Request) {
 
     const updateData: any = {};
     if (user !== undefined) updateData.user = user.trim();
-    if (password !== undefined && password.trim() !== "") updateData.password = password.trim();
+    if (password !== undefined && password.trim() !== "") updateData.password = await hashPassword(password.trim());
     if (role !== undefined) updateData.role = role;
     if (activo !== undefined) updateData.activo = Boolean(activo);
 
     const usuarioActualizado = await prisma.usuarios.update({
       where: { id: Number(id) },
       data: updateData,
+      omit: sinPassword,
     });
 
     return NextResponse.json(usuarioActualizado);
