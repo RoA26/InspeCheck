@@ -9,13 +9,13 @@ export interface ChecklistItem {
   observacion?: string;
 }
 
-export interface HojaDeVidaCanon {
+export interface HojaDeVidaEquipo {
   id?: number;
   plant?: string;
   date?: string;
   hrsOperacion?: number;
   inspector?: string;
-  codigoCanon?: string;
+  codigoEquipo?: string;
   modelo?: string;
   ubicacion?: string;
   turno?: string;
@@ -64,15 +64,15 @@ export interface HojaDeVidaCanon {
 }
 
 interface Props {
-  canonId: number;
+  equipoId: number;
   onClose: () => void;
   onSaved?: () => void;
 }
 
 const statusOptions: Estado[] = ["OK", "FALLA", "NA"];
 
-export default function HojaVida({ canonId, onClose, onSaved }: Props) {
-  const [data, setData] = useState<HojaDeVidaCanon | null>(null);
+export default function HojaVida({ equipoId, onClose, onSaved }: Props) {
+  const [data, setData] = useState<HojaDeVidaEquipo | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>("");
@@ -86,7 +86,7 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const res = await fetch(`/api/canones/hojaVida?canonId=${canonId}`);
+        const res = await fetch(`/api/equipos/hojaVida?equipoId=${equipoId}`);
         if (!res.ok) throw new Error("Error al cargar la hoja de vida");
         const json = await res.json();
         setData(json);
@@ -97,7 +97,7 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
       }
     };
     void fetchData();
-  }, [canonId]);
+  }, [equipoId]);
 
   // Cargar línea de tiempo
   useEffect(() => {
@@ -105,7 +105,7 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
       const fetchTimeline = async () => {
         setLoadingTimeline(true);
         try {
-          const res = await fetch(`/api/canones/${canonId}/timeline`);
+          const res = await fetch(`/api/equipos/${equipoId}/timeline`);
           if (res.ok) {
             setTimeline(await res.json());
           }
@@ -117,14 +117,14 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
       };
       void fetchTimeline();
     }
-  }, [activeTab, canonId]);
+  }, [activeTab, equipoId]);
 
-  const handleChange = (field: keyof HojaDeVidaCanon, value: any) => {
+  const handleChange = (field: keyof HojaDeVidaEquipo, value: any) => {
     setData((prev) => ({ ...(prev as any), [field]: value }));
   };
 
   const handleChecklistChange = (
-    key: keyof HojaDeVidaCanon,
+    key: keyof HojaDeVidaEquipo,
     sub: "status" | "observacion",
     value: any,
   ) => {
@@ -140,10 +140,10 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
     setError("");
     try {
       const method = data.id ? "PUT" : "POST";
-      const res = await fetch("/api/canones/hojaVida", {
+      const res = await fetch("/api/equipos/hojaVida", {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...data, canonId }),
+        body: JSON.stringify({ ...data, equipoId }),
       });
       if (!res.ok) throw new Error("Error al guardar la hoja de vida");
       if (onSaved) onSaved();
@@ -188,13 +188,13 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
     label: string,
     criterio: string,
     herramienta: string,
-    key: keyof HojaDeVidaCanon,
+    key: keyof HojaDeVidaEquipo,
   ) => (
     <div
       className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center py-3 border-b border-slate-100 last:border-b-0 hover:bg-slate-50/30 px-2 transition-colors"
       key={key as string}
     >
-      <div className="lg:col-span-1 text-sm font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded text-center w-fit">
+      <div className="lg:col-span-1 text-sm font-bold text-brand-600 bg-brand-50 px-2 py-1 rounded text-center w-fit">
         {num}
       </div>
       <div className="lg:col-span-3 text-sm font-semibold text-slate-800">
@@ -212,7 +212,7 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
           onChange={(e) =>
             handleChecklistChange(key, "status", e.target.value as Estado)
           }
-          className="w-full text-xs font-semibold px-2 py-1 border border-slate-250 rounded bg-slate-50 focus:outline-none focus:border-blue-500 cursor-pointer h-7"
+          className="w-full text-xs font-semibold px-2 py-1 border border-slate-250 rounded bg-slate-50 focus:outline-none focus:border-brand-500 cursor-pointer h-7"
         >
           <option value="">--</option>
           {statusOptions.map((opt) => (
@@ -230,7 +230,7 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
           onChange={(e) =>
             handleChecklistChange(key, "observacion", e.target.value)
           }
-          className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-slate-700 resize-none overflow-hidden"
+          className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all text-slate-700 resize-none overflow-hidden"
         />
       </div>
     </div>
@@ -250,12 +250,12 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
               Hoja de Vida del Cañón
             </h2>
             <p className="text-xs text-slate-450 font-semibold uppercase mt-0.5 tracking-wider">
-              {data?.codigoCanon} — {data?.modelo}
+              {data?.codigoEquipo} — {data?.modelo}
             </p>
           </div>
           <div className="flex items-center gap-3">
             <a
-              href={`/api/canones/hojaVida/excel?canonId=${canonId}`}
+              href={`/api/equipos/hojaVida/excel?equipoId=${equipoId}`}
               className="px-4 py-2 rounded-xl bg-green-50 text-green-700 hover:bg-green-100 transition font-bold text-sm flex items-center gap-2 border border-green-200 shadow-sm"
               target="_blank"
               rel="noreferrer"
@@ -278,7 +278,7 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
             onClick={() => setActiveTab("ficha")}
             className={`px-4 py-3 text-sm font-bold border-b-2 transition-all cursor-pointer ${
               activeTab === "ficha"
-                ? "border-blue-600 text-blue-600"
+                ? "border-brand-600 text-brand-600"
                 : "border-transparent text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -288,7 +288,7 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
             onClick={() => setActiveTab("bitacora")}
             className={`px-4 py-3 text-sm font-bold border-b-2 transition-all cursor-pointer ${
               activeTab === "bitacora"
-                ? "border-blue-600 text-blue-600"
+                ? "border-brand-600 text-brand-600"
                 : "border-transparent text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -318,7 +318,7 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
                     </span>
                     <input
                       type="text"
-                      className="mt-1.5 w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-semibold text-slate-700"
+                      className="mt-1.5 w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all font-semibold text-slate-700"
                       value={data?.plant ?? ""}
                       onChange={(e) => handleChange("plant", e.target.value)}
                     />
@@ -329,7 +329,7 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
                     </span>
                     <input
                       type="date"
-                      className="mt-1.5 w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-semibold text-slate-700"
+                      className="mt-1.5 w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all font-semibold text-slate-700"
                       value={data?.date?.split("T")[0] ?? ""}
                       onChange={(e) => handleChange("date", e.target.value)}
                     />
@@ -340,7 +340,7 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
                     </span>
                     <input
                       type="number"
-                      className="mt-1.5 w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-semibold text-slate-700"
+                      className="mt-1.5 w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all font-semibold text-slate-700"
                       value={data?.hrsOperacion ?? ""}
                       onChange={(e) =>
                         handleChange(
@@ -356,7 +356,7 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
                     </span>
                     <input
                       type="text"
-                      className="mt-1.5 w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-semibold text-slate-700"
+                      className="mt-1.5 w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all font-semibold text-slate-700"
                       value={data?.inspector ?? ""}
                       onChange={(e) => handleChange("inspector", e.target.value)}
                     />
@@ -450,7 +450,7 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
                 <div className="bg-white p-5 rounded-xl border border-slate-150/80 shadow-xs space-y-4">
                   <h3 className="text-base font-extrabold text-slate-800 border-b border-slate-100 pb-2 flex items-center justify-between">
                     <span>A. CÁMARA DE DISPARO (TANQUE) Y VÁLVULA DE LLENADO</span>
-                    <span className="text-[10px] bg-blue-50 text-blue-600 border border-blue-100 px-2 py-0.5 rounded font-bold uppercase">
+                    <span className="text-[10px] bg-brand-50 text-brand-600 border border-brand-100 px-2 py-0.5 rounded font-bold uppercase">
                       Llenado
                     </span>
                   </h3>
@@ -573,7 +573,7 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
                         onChange={(e) =>
                           handleChange(item.key as any, e.target.checked)
                         }
-                        className="rounded border-slate-350 text-blue-600 focus:ring-blue-500 h-4.5 w-4.5"
+                        className="rounded border-slate-350 text-brand-600 focus:ring-brand-500 h-4.5 w-4.5"
                       />
                       <span className="text-sm font-semibold text-slate-700">
                         {item.label}
@@ -591,7 +591,7 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
                   </span>
                   <textarea
                     rows={3}
-                    className="mt-1.5 w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-slate-700"
+                    className="mt-1.5 w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all text-slate-700"
                     value={data?.observaciones ?? ""}
                     onChange={(e) => handleChange("observaciones", e.target.value)}
                   />
@@ -603,7 +603,7 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
                     </span>
                     <input
                       type="text"
-                      className="mt-1.5 w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-semibold text-slate-700"
+                      className="mt-1.5 w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all font-semibold text-slate-700"
                       value={data?.tecnico ?? ""}
                       onChange={(e) => handleChange("tecnico", e.target.value)}
                     />
@@ -614,7 +614,7 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
                     </span>
                     <input
                       type="text"
-                      className="mt-1.5 w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-semibold text-slate-700"
+                      className="mt-1.5 w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all font-semibold text-slate-700"
                       value={data?.firma ?? ""}
                       onChange={(e) => handleChange("firma", e.target.value)}
                     />
@@ -625,7 +625,7 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
                     </span>
                     <input
                       type="datetime-local"
-                      className="mt-1.5 w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-semibold text-slate-700"
+                      className="mt-1.5 w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all font-semibold text-slate-700"
                       value={
                         data?.hora
                           ? new Date(data.hora).toISOString().slice(0, 16)
@@ -646,7 +646,7 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
 
               {loadingTimeline ? (
                 <div className="flex flex-col items-center justify-center py-12 text-slate-450 bg-slate-50 rounded-xl border border-slate-100">
-                  <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mb-2" />
+                  <div className="w-6 h-6 border-2 border-brand-500 border-t-transparent rounded-full animate-spin mb-2" />
                   <span className="text-sm font-bold">Cargando bitácora de eventos...</span>
                 </div>
               ) : timeline.length === 0 ? (
@@ -662,7 +662,7 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
                         {/* Indicador lateral */}
                         <div className={`absolute -left-[35px] top-1 p-1.5 rounded-full border shadow-sm ${
                           isMaint 
-                            ? "bg-blue-600 text-white border-blue-600" 
+                            ? "bg-brand-600 text-white border-brand-600" 
                             : "bg-emerald-600 text-white border-emerald-600"
                         }`}>
                           {isMaint ? <Wrench size={14} /> : <ClipboardList size={14} />}
@@ -672,7 +672,7 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
                         <div className="bg-white p-4.5 rounded-xl border border-slate-200 shadow-2xs space-y-2">
                           <div className="flex items-center justify-between flex-wrap gap-2">
                             <span className={`text-xs font-extrabold uppercase px-2 py-0.5 rounded ${
-                              isMaint ? "bg-blue-50 text-blue-700 border border-blue-100" : "bg-emerald-50 text-emerald-700 border border-emerald-100"
+                              isMaint ? "bg-brand-50 text-brand-700 border border-brand-100" : "bg-emerald-50 text-emerald-700 border border-emerald-100"
                             }`}>
                               {isMaint ? "Mantenimiento Registrado" : "Inspección de Campo"}
                             </span>
@@ -730,7 +730,7 @@ export default function HojaVida({ canonId, onClose, onSaved }: Props) {
             <button
               type="button"
               onClick={handleSave}
-              className="px-6 py-2.5 rounded-xl bg-blue-600 text-white hover:bg-blue-700 transition font-bold text-sm shadow-lg shadow-blue-500/10 flex items-center justify-center min-w-[120px] cursor-pointer"
+              className="px-6 py-2.5 rounded-xl bg-brand-600 text-white hover:bg-brand-700 transition font-bold text-sm shadow-lg shadow-brand-500/10 flex items-center justify-center min-w-[120px] cursor-pointer"
               disabled={saving}
             >
               {saving ? "Guardando…" : "Guardar"}

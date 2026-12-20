@@ -145,7 +145,7 @@ export default function MapeoModal({ onClose }: MapeoModalProps) {
         {/* Content Body */}
         {loading ? (
           <div className="flex-1 flex flex-col items-center justify-center text-slate-400">
-            <RefreshCw className="animate-spin text-blue-500 mb-2" size={32} />
+            <RefreshCw className="animate-spin text-brand-500 mb-2" size={32} />
             <p className="text-sm font-bold">Cargando relaciones de componentes...</p>
           </div>
         ) : (
@@ -162,7 +162,7 @@ export default function MapeoModal({ onClose }: MapeoModalProps) {
                     onClick={() => setSelectedItemId(it.id)}
                     className={`w-full text-left p-3 rounded-xl transition-all cursor-pointer flex flex-col gap-0.5 border ${
                       selectedItemId === it.id
-                        ? "bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-100"
+                        ? "bg-brand-600 text-white border-brand-600 shadow-md shadow-brand-100"
                         : "bg-white text-slate-700 border-slate-250 hover:bg-slate-100/60"
                     }`}
                   >
@@ -179,7 +179,7 @@ export default function MapeoModal({ onClose }: MapeoModalProps) {
                       )}
                     </div>
                     <span className={`text-[10px] truncate max-w-full font-medium ${
-                      selectedItemId === it.id ? "text-blue-100" : "text-slate-400"
+                      selectedItemId === it.id ? "text-brand-100" : "text-slate-400"
                     }`}>
                       {it.descripcion || "Sin descripción"}
                     </span>
@@ -202,8 +202,8 @@ export default function MapeoModal({ onClose }: MapeoModalProps) {
                       type="text"
                       value={searchPiezas}
                       onChange={(e) => setSearchPiezas(e.target.value)}
-                      placeholder="Buscar piezas por nombre, código o modelo de cañón..."
-                      className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-350 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-semibold"
+                      placeholder="Buscar piezas por nombre, código o modelo de equipo..."
+                      className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-350 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all font-semibold"
                     />
                   </div>
 
@@ -223,16 +223,16 @@ export default function MapeoModal({ onClose }: MapeoModalProps) {
                             onClick={() => togglePieza(p.id)}
                             className={`p-3.5 border rounded-2xl flex items-center gap-3.5 cursor-pointer transition-all ${
                               isMapped
-                                ? "bg-blue-50/30 border-blue-400 shadow-xs"
+                                ? "bg-brand-50/30 border-brand-500 shadow-xs"
                                 : "bg-white border-slate-250 hover:border-slate-350"
                             }`}
                           >
-                            <div className={`shrink-0 ${isMapped ? "text-blue-600" : "text-slate-355"}`}>
+                            <div className={`shrink-0 ${isMapped ? "text-brand-600" : "text-slate-355"}`}>
                               {isMapped ? <CheckSquare size={20} /> : <Square size={20} />}
                             </div>
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                                <span className={`text-sm font-black truncate block ${isMapped ? "text-blue-900" : "text-slate-800"}`}>
+                                <span className={`text-sm font-black truncate block ${isMapped ? "text-brand-900" : "text-slate-800"}`}>
                                   {p.nombre}
                                 </span>
                                 <span className="bg-slate-100 text-slate-600 text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded">
@@ -270,7 +270,7 @@ export default function MapeoModal({ onClose }: MapeoModalProps) {
                       <button
                         onClick={handleGuardar}
                         disabled={saving}
-                        className="px-6 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white text-sm font-extrabold rounded-xl transition-all cursor-pointer h-10 shadow-md shadow-blue-100"
+                        className="px-6 py-2 bg-brand-600 hover:bg-brand-700 disabled:bg-slate-300 text-white text-sm font-extrabold rounded-xl transition-all cursor-pointer h-10 shadow-md shadow-brand-100"
                       >
                         {saving ? "Guardando..." : "Guardar Mapeo"}
                       </button>

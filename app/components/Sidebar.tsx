@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { 
   MapPin,
-  Helicopter,
+  Factory,
+  Shapes,
   FileText,
   UserCog,
   ClipboardList,
@@ -139,13 +140,13 @@ export const Sidebar = ({ isCollapsed, toggleSidebar }: SidebarProps) => {
               />
             )}
 
-            {/* cañones: solo admin */}
+            {/* equipos: solo admin */}
             {(role === "admin" || role === "usuario") && (
               <SidebarItem
-                href="/canones"
-                icon={<Helicopter size={22} />}
-                label="Cañones"
-                active={pathname === "/canones"}
+                href="/equipos"
+                icon={<Factory size={22} />}
+                label="Equipos"
+                active={pathname.startsWith("/equipos")}
                 isCollapsed={isCollapsed}
               />
             )}
@@ -184,6 +185,17 @@ export const Sidebar = ({ isCollapsed, toggleSidebar }: SidebarProps) => {
               <div className="text-[10px] font-semibold text-graphite-400 uppercase tracking-widest my-4 px-4">
                 Otros
               </div>
+            )}
+
+            {/* Tipos de equipo y modelos: solo admin */}
+            {role === "admin" && (
+              <SidebarItem
+                href="/configuracion/tipos-equipo"
+                icon={<Shapes size={22} />}
+                label="Tipos de equipo"
+                active={pathname.startsWith("/configuracion")}
+                isCollapsed={isCollapsed}
+              />
             )}
 
             {/* Usuario Config: solo admin*/}

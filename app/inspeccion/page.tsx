@@ -25,7 +25,7 @@ type ChecklistItem = {
   obligatorio: boolean;
 };
 
-type Canon = {
+type Equipo = {
   id: number;
   codigo: string;
   serie: string | null;
@@ -93,18 +93,18 @@ export default function InspeccionPage() {
   const [ubicacionSeleccionada, setUbicacionSeleccionada] = useState<string>("");
   const [jornada, setJornada] = useState<Jornada | null>(null);
 
-  const [canones, setCanones] = useState<Canon[]>([]);
+  const [equipos, setEquipos] = useState<Equipo[]>([]);
   const [checklist, setChecklist] = useState<ChecklistItem[]>([]);
-  const [canonActualIdx, setCanonActualIdx] = useState<number>(0);
+  const [equipoActualIdx, setEquipoActualIdx] = useState<number>(0);
 
-  // Formulario del cañón actual
+  // Formulario del equipo actual
   const [respuestas, setRespuestas] = useState<Record<number, RespuestaForm>>({});
-  const [observacionCanon, setObservacionCanon] = useState<string>("");
+  const [observacionEquipo, setObservacionEquipo] = useState<string>("");
 
   // Cierre de jornada
   const [observacionGeneral, setObservacionGeneral] = useState<string>("");
 
-  // Buscador de Cañones (PC)
+  // Buscador de Equipos (PC)
   const [mostrarBuscador, setMostrarBuscador] = useState(false);
   const [terminoBusqueda, setTerminoBusqueda] = useState("");
   const [inspeccionados, setInspeccionados] = useState<Set<number>>(new Set());
@@ -158,26 +158,26 @@ export default function InspeccionPage() {
     };
     const timer = setTimeout(ajustarTextareas, 40);
     return () => clearTimeout(timer);
-  }, [canonActualIdx, paso, respuestas, observacionCanon, observacionGeneral]);
+  }, [equipoActualIdx, paso, respuestas, observacionEquipo, observacionGeneral]);
 
-  // Desplazar la ventana al inicio de la página al cambiar de cañón (siguiente/atrás)
+  // Desplazar la ventana al inicio de la página al cambiar de equipo (siguiente/atrás)
   useEffect(() => {
     if (topRef.current) {
       topRef.current.scrollIntoView({ behavior: "smooth" });
     }
-  }, [canonActualIdx]);
+  }, [equipoActualIdx]);
 
   const cargarJornadaDatos = async (jornadaId: number, ubId: number) => {
     setCargando(true);
     setMensajeError("");
     try {
-      const resCan = await fetch("/api/canones");
+      const resCan = await fetch("/api/equipos");
       const dataCan = await resCan.json();
-      const listadoCanones = (dataCan.canones || dataCan || [])
+      const listadoEquipos = (dataCan.equipos || dataCan || [])
         .filter((c: any) => c.ubicacionId === ubId && c.estado.toLowerCase() !== "inactivo")
         .sort((a: any, b: any) => a.orden - b.orden);
 
-      setCanones(listadoCanones);
+      setEquipos(listadoEquipos);
 
       const resCheck = await fetch(`/api/ubicacion-checklist?ubicacionId=${ubId}`);
       const dataCheck = await resCheck.json();
@@ -187,40 +187,40 @@ export default function InspeccionPage() {
 
       const resInspList = await fetch(`/api/inspecciones?jornadaId=${jornadaId}`);
       const dataInspList = await resInspList.json();
-      const answeredSet = new Set<number>((dataInspList || []).map((ins: any) => ins.canonId));
+      const answeredSet = new Set<number>((dataInspList || []).map((ins: any) => ins.equipoId));
       setInspeccionados(answeredSet);
 
-      let primerIndiceNoRespondido = listadoCanones.findIndex((c: any) => !answeredSet.has(c.id));
+      let primerIndiceNoRespondido = listadoEquipos.findIndex((c: any) => !answeredSet.has(c.id));
       if (primerIndiceNoRespondido === -1) {
-        primerIndiceNoRespondido = listadoCanones.length;
+        primerIndiceNoRespondido = listadoEquipos.length;
       }
 
-      setCanonActualIdx(primerIndiceNoRespondido);
+      setEquipoActualIdx(primerIndiceNoRespondido);
 
-      if (primerIndiceNoRespondido >= listadoCanones.length && listadoCanones.length > 0) {
+      if (primerIndiceNoRespondido >= listadoEquipos.length && listadoEquipos.length > 0) {
         setPaso("cierre");
       } else {
         setPaso("inspeccionando");
       }
     } catch {
-      setMensajeError("Error al cargar los cañones y checklist.");
+      setMensajeError("Error al cargar los equipos y checklist.");
     } finally {
       setCargando(false);
     }
   };
 
   useEffect(() => {
-    const cargarRespuestasCanon = async () => {
-      if (!jornada || !canones[canonActualIdx]) return;
+    const cargarRespuestasEquipo = async () => {
+      if (!jornada || !equipos[equipoActualIdx]) return;
       setCargando(true);
       setMensajeError("");
       try {
-        const canonId = canones[canonActualIdx].id;
-        const res = await fetch(`/api/inspecciones?jornadaId=${jornada.id}&canonId=${canonId}`);
+        const equipoId = equipos[equipoActualIdx].id;
+        const res = await fetch(`/api/inspecciones?jornadaId=${jornada.id}&equipoId=${equipoId}`);
         const data = await res.json();
 
         if (data) {
-          setObservacionCanon(data.observacion || "");
+          setObservacionEquipo(data.observacion || "");
           const mapaRespuestas: Record<number, RespuestaForm> = {};
           data.respuestas.forEach((r: any) => {
             mapaRespuestas[r.itemId] = {
@@ -231,7 +231,7 @@ export default function InspeccionPage() {
           });
           setRespuestas(mapaRespuestas);
         } else {
-          setObservacionCanon("");
+          setObservacionEquipo("");
           setRespuestas({});
         }
       } catch {
@@ -241,10 +241,10 @@ export default function InspeccionPage() {
       }
     };
 
-    if (paso === "inspeccionando" && canones.length > 0) {
-      void cargarRespuestasCanon();
+    if (paso === "inspeccionando" && equipos.length > 0) {
+      void cargarRespuestasEquipo();
     }
-  }, [canonActualIdx, paso, canones, jornada]);
+  }, [equipoActualIdx, paso, equipos, jornada]);
 
   const iniciarJornada = async () => {
     if (!authId || !ubicacionSeleccionada) return;
@@ -274,8 +274,8 @@ export default function InspeccionPage() {
     }
   };
 
-  const guardarInspeccionCanon = async () => {
-    if (!jornada || !canones[canonActualIdx]) return;
+  const guardarInspeccionEquipo = async () => {
+    if (!jornada || !equipos[equipoActualIdx]) return;
 
     const incompletas = checklist.filter((item) => {
       const resp = respuestas[item.id];
@@ -293,11 +293,11 @@ export default function InspeccionPage() {
     setMensajeError("");
 
     try {
-      const canonId = canones[canonActualIdx].id;
+      const equipoId = equipos[equipoActualIdx].id;
       const payload = {
         jornadaId: jornada.id,
-        canonId,
-        observacion: observacionCanon,
+        equipoId,
+        observacion: observacionEquipo,
         respuestas: checklist.map((item) => ({
           itemId: item.id,
           estado: respuestas[item.id]?.estado || "",
@@ -318,12 +318,12 @@ export default function InspeccionPage() {
 
       setInspeccionados((prev) => {
         const next = new Set(prev);
-        next.add(canonId);
+        next.add(equipoId);
         return next;
       });
 
-      if (canonActualIdx < canones.length - 1) {
-        setCanonActualIdx((idx) => idx + 1);
+      if (equipoActualIdx < equipos.length - 1) {
+        setEquipoActualIdx((idx) => idx + 1);
       } else {
         setPaso("cierre");
       }
@@ -364,11 +364,11 @@ export default function InspeccionPage() {
 
   const reiniciarFlujo = () => {
     setJornada(null);
-    setCanones([]);
+    setEquipos([]);
     setChecklist([]);
-    setCanonActualIdx(0);
+    setEquipoActualIdx(0);
     setRespuestas({});
-    setObservacionCanon("");
+    setObservacionEquipo("");
     setObservacionGeneral("");
     setPaso("inicio");
   };
@@ -402,7 +402,7 @@ export default function InspeccionPage() {
   if (cargando && paso === "inicio") {
     return (
       <div className="flex flex-col items-center justify-center min-h-[300px] text-gray-400">
-        <ClipboardList size={40} className="animate-pulse text-blue-500 mb-2" />
+        <ClipboardList size={40} className="animate-pulse text-brand-500 mb-2" />
         <p className="text-xs font-semibold">Cargando...</p>
       </div>
     );
@@ -419,14 +419,14 @@ export default function InspeccionPage() {
       {/*ELECCIONAR UBICACIÓN / INICIO */}
       {paso === "inicio" && (
         <div className="bg-white rounded-xl border border-gray-100 p-6 shadow-sm space-y-4 text-center max-w-md mx-auto mt-6">
-          <div className="w-12 h-12 bg-blue-50 rounded-full flex items-center justify-center mx-auto text-blue-600 border border-blue-100">
+          <div className="w-12 h-12 bg-brand-50 rounded-full flex items-center justify-center mx-auto text-brand-600 border border-brand-100">
             <MapPin size={24} />
           </div>
 
           <div className="space-y-1">
             <h3 className="text-lg font-bold">Iniciar Recorrido</h3>
             <p className="text-xs text-gray-400">
-              Selecciona la ubicación de trabajo para cargar los cañones y el checklist.
+              Selecciona la ubicación de trabajo para cargar los equipos y el checklist.
             </p>
           </div>
 
@@ -434,7 +434,7 @@ export default function InspeccionPage() {
             <select
               value={ubicacionSeleccionada}
               onChange={(e) => setUbicacionSeleccionada(e.target.value)}
-              className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-sm font-semibold text-gray-700"
+              className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-sm font-semibold text-gray-700"
             >
               {ubicaciones.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -445,7 +445,7 @@ export default function InspeccionPage() {
 
             <button
               onClick={iniciarJornada}
-              className="w-full flex items-center justify-center gap-2 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-md transition-all text-xs"
+              className="w-full flex items-center justify-center gap-2 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-md transition-all text-xs"
             >
               <Play size={16} />
               <span>Comenzar</span>
@@ -454,14 +454,14 @@ export default function InspeccionPage() {
         </div>
       )}
 
-      {/* PASO 2: INSPECCIONANDO CAÑÓN POR CAÑÓN */}
-      {paso === "inspeccionando" && canones.length > 0 && (
+      {/* PASO 2: INSPECCIONANDO EQUIPO POR EQUIPO */}
+      {paso === "inspeccionando" && equipos.length > 0 && (
         <div className="space-y-4">
           
           {/* Header de Progreso */}
           <div className="bg-white px-4 py-2.5 rounded-xl border border-gray-100 shadow-sm flex items-center justify-between gap-4">
             <div className="flex items-center gap-2 text-sm">
-              <span className="px-2 py-0.5 bg-blue-50 text-blue-700 font-bold rounded-md border border-blue-100 text-[20px]">
+              <span className="px-2 py-0.5 bg-brand-50 text-brand-700 font-bold rounded-md border border-brand-100 text-[20px]">
                 Jornada #{jornada?.id}
               </span>
               <span className="font-bold text-gray-800">{jornada?.ubicacion.nombre}</span>
@@ -471,13 +471,13 @@ export default function InspeccionPage() {
               <div className="text-right">
                 <span className="text-[15px] text-gray-400 block font-medium">Progreso</span>
                 <span className="text-xs font-bold text-gray-800">
-                  Cañón {canonActualIdx + 1} de {canones.length}
+                  Equipo {equipoActualIdx + 1} de {equipos.length}
                 </span>
               </div>
               <div className="w-24 bg-gray-100 h-2 rounded-full overflow-hidden shrink-0">
                 <div
-                  className="bg-blue-600 h-full rounded-full transition-all duration-300"
-                  style={{ width: `${((canonActualIdx + 1) / canones.length) * 100}%` }}
+                  className="bg-brand-600 h-full rounded-full transition-all duration-300"
+                  style={{ width: `${((equipoActualIdx + 1) / equipos.length) * 100}%` }}
                 />
               </div>
             </div>
@@ -485,13 +485,13 @@ export default function InspeccionPage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 items-start">
             
-             {/* Ficha Lateral del Cañón */}
+             {/* Ficha Lateral del Equipo */}
             <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm space-y-3 lg:col-span-1">
               <div className="flex items-center justify-between">
                 <div>
                   <span className="text-[15px] font-bold text-gray-400 uppercase tracking-wider block">Inspeccionando</span>
-                  <h3 className="text-xl font-black text-blue-600 tracking-tight mt-0.5">
-                    {canones[canonActualIdx].codigo}
+                  <h3 className="text-xl font-black text-brand-600 tracking-tight mt-0.5">
+                    {equipos[equipoActualIdx].codigo}
                   </h3>
                 </div>
                 <button
@@ -500,8 +500,8 @@ export default function InspeccionPage() {
                     setTerminoBusqueda("");
                     setMostrarBuscador(true);
                   }}
-                  className="p-1.5 hover:bg-gray-100 border border-gray-250 text-gray-400 hover:text-blue-600 rounded-lg transition-colors flex items-center justify-center shrink-0"
-                  title="Buscar cañón"
+                  className="p-1.5 hover:bg-gray-100 border border-gray-250 text-gray-400 hover:text-brand-600 rounded-lg transition-colors flex items-center justify-center shrink-0"
+                  title="Buscar equipo"
                 >
                   <Search size={18} />
                 </button>
@@ -510,20 +510,20 @@ export default function InspeccionPage() {
               <div className="space-y-1.5 border-t border-gray-50 pt-2.5">
                 <div className="flex justify-between text-xs">
                   <span className="text-gray-400 font-medium text-[15px]">Modelo:</span>
-                  <span className="font-bold text-gray-800 text-[15px]">{canones[canonActualIdx].modelo.nombre}</span>
+                  <span className="font-bold text-gray-800 text-[15px]">{equipos[equipoActualIdx].modelo.nombre}</span>
                 </div>
                 <div className="flex justify-between text-xs">
                   <span className="text-gray-400 font-medium text-[15px]">Serie:</span>
                   <span className="font-medium text-gray-700 truncate max-w-[120px] text-[15px]">
-                    {canones[canonActualIdx].serie || "---"}
+                    {equipos[equipoActualIdx].serie || "---"}
                   </span>
                 </div>
               </div>
 
-              {canones[canonActualIdx].descripcion && (
+              {equipos[equipoActualIdx].descripcion && (
                 <div className="border-t border-gray-50 pt-2 text-[11px] text-gray-500 leading-normal">
-                  <p className="line-clamp-4" title={canones[canonActualIdx].descripcion!}>
-                    {canones[canonActualIdx].descripcion}
+                  <p className="line-clamp-4" title={equipos[equipoActualIdx].descripcion!}>
+                    {equipos[equipoActualIdx].descripcion}
                   </p>
                 </div>
               )}
@@ -549,7 +549,7 @@ export default function InspeccionPage() {
                       >
                         {/* Pregunta */}
                         <div className="min-w-0 flex items-start gap-2 flex-1 pr-4">
-                          <span className="text-xs font-bold text-blue-600 bg-blue-50 w-6 h-6 rounded-md flex items-center justify-center border border-blue-100 shrink-0 mt-0.5">
+                          <span className="text-xs font-bold text-brand-600 bg-brand-50 w-6 h-6 rounded-md flex items-center justify-center border border-brand-100 shrink-0 mt-0.5">
                             {index + 1}
                           </span>
                           <div>
@@ -648,7 +648,7 @@ export default function InspeccionPage() {
                               value={resp?.observacion || ""}
                               onChange={(e) => handleObservacionItem(item.id, e.target.value)}
                               placeholder="Respuesta..."
-                              className="w-full md:w-56 px-2.5 py-1 bg-gray-50 border border-gray-200 rounded-lg text-[11px] focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all"
+                              className="w-full md:w-56 px-2.5 py-1 bg-gray-50 border border-gray-200 rounded-lg text-[11px] focus:outline-none focus:ring-1 focus:ring-brand-500 focus:border-brand-500 transition-all"
                             />
                           )}
 
@@ -658,7 +658,7 @@ export default function InspeccionPage() {
                               placeholder="Obs. opcional..."
                               value={resp?.observacion || ""}
                               onChange={(e) => handleObservacionItem(item.id, e.target.value)}
-                              className="w-44 px-2 py-1 bg-gray-50/50 border border-gray-200 rounded-lg text-[15px] focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all resize-none min-h-[32px] overflow-hidden leading-tight"
+                              className="w-44 px-2 py-1 bg-gray-50/50 border border-gray-200 rounded-lg text-[15px] focus:outline-none focus:ring-1 focus:ring-brand-500 focus:border-brand-500 transition-all resize-none min-h-[32px] overflow-hidden leading-tight"
                               rows={1}
                             />
                           )}
@@ -669,14 +669,14 @@ export default function InspeccionPage() {
                 </div>
               )}
 
-              {/* Notas del Cañón */}
+              {/* Notas del Equipo */}
               <div className="border-t border-gray-100 pt-3 flex flex-col md:flex-row gap-2 md:items-center">
-                <span className="text-[15px] font-bold text-gray-400 uppercase tracking-wider shrink-0">Observaciones del Cañón:</span>
+                <span className="text-[15px] font-bold text-gray-400 uppercase tracking-wider shrink-0">Observaciones del Equipo:</span>
                 <textarea
-                  value={observacionCanon}
-                  onChange={(e) => setObservacionCanon(e.target.value)}
-                  placeholder="Comentarios adicionales acerca del cañón..."
-                  className="flex-1 px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-sm resize-none min-h-[40px] overflow-hidden"
+                  value={observacionEquipo}
+                  onChange={(e) => setObservacionEquipo(e.target.value)}
+                  placeholder="Comentarios adicionales acerca del equipo..."
+                  className="flex-1 px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-brand-500 focus:border-brand-500 text-sm resize-none min-h-[40px] overflow-hidden"
                   rows={1}
                 />
               </div>
@@ -685,8 +685,8 @@ export default function InspeccionPage() {
               <div className="border-t border-gray-100 pt-3.5 flex justify-between gap-4">
                 <button
                   type="button"
-                  disabled={canonActualIdx === 0}
-                  onClick={() => setCanonActualIdx((idx) => Math.max(0, idx - 1))}
+                  disabled={equipoActualIdx === 0}
+                  onClick={() => setEquipoActualIdx((idx) => Math.max(0, idx - 1))}
                   className="flex items-center gap-1 px-3.5 py-1.5 border border-gray-200 text-gray-600 rounded-lg text-xs font-semibold hover:bg-gray-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <ChevronLeft size={14} />
@@ -695,11 +695,11 @@ export default function InspeccionPage() {
 
                 <button
                   type="button"
-                  onClick={guardarInspeccionCanon}
+                  onClick={guardarInspeccionEquipo}
                   disabled={guardando}
-                  className="flex items-center gap-1 px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-md transition-colors"
+                  className="flex items-center gap-1 px-4 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-xs font-bold shadow-md transition-colors"
                 >
-                  <span>{guardando ? "Guardando..." : canonActualIdx === canones.length - 1 ? "Terminar" : "Siguiente"}</span>
+                  <span>{guardando ? "Guardando..." : equipoActualIdx === equipos.length - 1 ? "Terminar" : "Siguiente"}</span>
                   <ChevronRight size={14} />
                 </button>
               </div>
@@ -711,7 +711,7 @@ export default function InspeccionPage() {
       {/* PASO 3: CIERRE DE LA JORNADA  */}
       {paso === "cierre" && (
         <div className="bg-white rounded-xl border border-gray-100 p-6 shadow-sm space-y-4 max-w-md mx-auto mt-6">
-          <div className="w-12 h-12 bg-blue-50 rounded-full flex items-center justify-center mx-auto text-blue-600 border border-blue-100">
+          <div className="w-12 h-12 bg-brand-50 rounded-full flex items-center justify-center mx-auto text-brand-600 border border-brand-100">
             <CheckCircle size={24} />
           </div>
 
@@ -727,13 +727,13 @@ export default function InspeccionPage() {
               value={observacionGeneral}
               onChange={(e) => setObservacionGeneral(e.target.value)}
               placeholder="Notas generales de la jornada..."
-              className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-xs min-h-[80px]"
+              className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs min-h-[80px]"
             />
 
             <button
               onClick={finalizarJornada}
               disabled={guardando}
-              className="w-full flex items-center justify-center gap-2 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-md transition-all text-xs disabled:opacity-70"
+              className="w-full flex items-center justify-center gap-2 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-md transition-all text-xs disabled:opacity-70"
             >
               <span>{guardando ? "Guardando..." : "Finalizar Jornada"}</span>
             </button>
@@ -757,7 +757,7 @@ export default function InspeccionPage() {
 
           <button
             onClick={reiniciarFlujo}
-            className="w-full flex items-center justify-center gap-2 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-md transition-all text-xs"
+            className="w-full flex items-center justify-center gap-2 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-md transition-all text-xs"
           >
             <RotateCcw size={16} />
             <span>Nuevo Recorrido</span>
@@ -765,7 +765,7 @@ export default function InspeccionPage() {
         </div>
       )}
 
-      {/* Buscador de Cañones (Modal PC) */}
+      {/* Buscador de Equipos (Modal PC) */}
       {mostrarBuscador && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           {/* Fondo oscuro */}
@@ -778,7 +778,7 @@ export default function InspeccionPage() {
             {/* Header de Búsqueda */}
             <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
               <h3 className="text-base font-extrabold text-gray-900">
-                Seleccionar Cañón ({canones.length})
+                Seleccionar Equipo ({equipos.length})
               </h3>
               <button
                 onClick={() => setMostrarBuscador(false)}
@@ -797,7 +797,7 @@ export default function InspeccionPage() {
                   value={terminoBusqueda}
                   onChange={(e) => setTerminoBusqueda(e.target.value)}
                   placeholder="Buscar por código o modelo..."
-                  className="w-full pl-10 pr-8 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-semibold"
+                  className="w-full pl-10 pr-8 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all font-semibold"
                 />
                 {terminoBusqueda && (
                   <button
@@ -810,9 +810,9 @@ export default function InspeccionPage() {
               </div>
             </div>
 
-            {/* Lista de Cañones */}
+            {/* Lista de Equipos */}
             <div className="flex-1 overflow-y-auto p-4 space-y-2 max-h-[350px]">
-              {canones
+              {equipos
                 .filter((c) => {
                   const term = terminoBusqueda.toLowerCase().trim();
                   if (!term) return true;
@@ -823,17 +823,17 @@ export default function InspeccionPage() {
                 })
                 .map((c, i) => {
                   const isInspected = inspeccionados.has(c.id);
-                  const isActive = i === canonActualIdx;
+                  const isActive = i === equipoActualIdx;
                   return (
                     <button
                       key={c.id}
                       onClick={() => {
-                        setCanonActualIdx(i);
+                        setEquipoActualIdx(i);
                         setMostrarBuscador(false);
                       }}
                       className={`w-full flex items-center justify-between p-3.5 rounded-xl border text-left transition-all ${
                         isActive
-                          ? "bg-blue-50 border-blue-200 text-blue-800 font-extrabold"
+                          ? "bg-brand-50 border-brand-200 text-brand-800 font-extrabold"
                           : "bg-white hover:bg-gray-50 border-gray-100 text-gray-700"
                       }`}
                     >

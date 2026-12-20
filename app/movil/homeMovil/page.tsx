@@ -56,7 +56,7 @@ export default function HomeMovilPage() {
       {/* Header móvil - Compacto */}
       <header className="sticky top-0 z-30 bg-white border-b border-slate-100 px-4 py-2.5 flex items-center justify-between shadow-xs">
         <div className="flex items-center gap-2">
-          <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-600 flex items-center justify-center text-white border border-blue-200 shadow-xs shrink-0">
+          <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-brand-500 to-indigo-600 flex items-center justify-center text-white border border-brand-200 shadow-xs shrink-0">
             <User size={18} />
           </div>
           <div className="flex flex-col min-w-0">
@@ -113,7 +113,7 @@ export default function HomeMovilPage() {
           {(role === "admin" || role === "usuario") && (
             <button
               onClick={() => router.push("/movil/inspeccionMovil")}
-              className="w-full text-left bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white p-4.5 rounded-xl shadow-xs transition-all flex items-center justify-between group"
+              className="w-full text-left bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white p-4.5 rounded-xl shadow-xs transition-all flex items-center justify-between group"
             >
               <div className="flex items-center gap-3.5">
                 <span className="p-2 bg-white/10 rounded-lg inline-block backdrop-blur-md">
@@ -123,8 +123,8 @@ export default function HomeMovilPage() {
                   <h3 className="text-lg font-extrabold tracking-tight">
                     {activeJornada ? "Continuar Inspección" : "Nueva Inspección"}
                   </h3>
-                  <p className="text-sm text-blue-100 max-w-[200px] truncate">
-                    {activeJornada ? activeJornada.ubicacion?.nombre : "Registrar estado de cañones"}
+                  <p className="text-sm text-brand-100 max-w-[200px] truncate">
+                    {activeJornada ? activeJornada.ubicacion?.nombre : "Registrar estado de equipos"}
                   </p>
                 </div>
               </div>
@@ -138,12 +138,12 @@ export default function HomeMovilPage() {
             className="w-full text-left bg-white border border-slate-100 hover:bg-slate-50 p-4.5 rounded-xl shadow-xs transition-all flex items-center justify-between group"
           >
             <div className="flex items-center gap-3.5">
-              <span className="p-2 bg-blue-50 rounded-lg inline-block border border-blue-100">
-                <Wrench size={20} className="text-blue-600" />
+              <span className="p-2 bg-brand-50 rounded-lg inline-block border border-brand-100">
+                <Wrench size={20} className="text-brand-600" />
               </span>
               <div className="space-y-0.5">
                 <h3 className="text-lg font-extrabold text-slate-800 tracking-tight">Registrar Mantenimiento</h3>
-                <p className="text-sm text-slate-400">Intervenciones y salud de cañones</p>
+                <p className="text-sm text-slate-400">Intervenciones y salud de equipos</p>
               </div>
             </div>
             <ChevronRight size={20} className="text-slate-400 group-hover:translate-x-0.5 transition-transform" />
@@ -155,8 +155,8 @@ export default function HomeMovilPage() {
             className="w-full text-left bg-white border border-slate-100 hover:bg-slate-50 p-4.5 rounded-xl shadow-xs transition-all flex items-center justify-between group"
           >
             <div className="flex items-center gap-3.5">
-              <span className="p-2 bg-blue-50 rounded-lg inline-block border border-blue-100">
-                <FileText size={20} className="text-blue-600" />
+              <span className="p-2 bg-brand-50 rounded-lg inline-block border border-brand-100">
+                <FileText size={20} className="text-brand-600" />
               </span>
               <div className="space-y-0.5">
                 <h3 className="text-lg font-extrabold text-slate-800 tracking-tight">Historial de Inspecciones</h3>
@@ -172,8 +172,8 @@ export default function HomeMovilPage() {
             className="w-full text-left bg-white border border-slate-100 hover:bg-slate-50 p-4.5 rounded-xl shadow-xs transition-all flex items-center justify-between group"
           >
             <div className="flex items-center gap-3.5">
-              <span className="p-2 bg-blue-50 rounded-lg inline-block border border-blue-100">
-                <History size={20} className="text-blue-600" />
+              <span className="p-2 bg-brand-50 rounded-lg inline-block border border-brand-100">
+                <History size={20} className="text-brand-600" />
               </span>
               <div className="space-y-0.5">
                 <h3 className="text-lg font-extrabold text-slate-800 tracking-tight">Historial de Mantenimientos</h3>

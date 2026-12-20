@@ -20,25 +20,25 @@ import {
   ChevronRight,
   Camera
 } from 'lucide-react';
-import { CANONES_DISPONIBLES, PIEZAS_DESTROYER, PiezaDespiece, CanonVista } from '@/lib/canones-data';
+import { DIAGRAMAS_DESPIECE, PIEZAS_DESTROYER, PiezaDespiece, VistaDespiece } from '@/lib/despiece-data';
 
 interface DespieceProps {
-  canonId?: string;
+  clave?: string;
   imageSrc?: string;
   imagenes?: string[];
-  vistas?: CanonVista[];
+  vistas?: VistaDespiece[];
   initialPiezas?: PiezaDespiece[];
   titulo?: string;
   subtitulo?: string;
 }
 
 export default function DespieceInteractivo({
-  canonId = 'destroyer',
+  clave = 'destroyer',
   imageSrc = '/diagramas/destroyerDespiece.png',
   imagenes,
   vistas,
   initialPiezas = PIEZAS_DESTROYER,
-  titulo = 'Diagrama de Despiece - Cañón Destroyer',
+  titulo = 'Diagrama de Despiece - Modelo Destroyer',
   subtitulo = 'Explosión de componentes e identificación de piezas'
 }: DespieceProps) {
   // Manejo de Múltiples Vistas / Ángulos de Imagen
@@ -183,7 +183,9 @@ export default function DespieceInteractivo({
   const [guardandoEnNube, setGuardandoEnNube] = useState(false);
   const [guardadoNubeOk, setGuardadoNubeOk] = useState(false);
 
-  const STORAGE_KEY = `canones_despiece_${canonId}_v${vistaIndex}`;
+  const STORAGE_KEY = `equipos_despiece_${clave}_v${vistaIndex}`;
+  // Clave usada antes del cambio de cañones a equipos: se sigue leyendo como respaldo local
+  const LEGACY_STORAGE_KEY = `canones_despiece_${clave}_v${vistaIndex}`;
 
   // Cargar coordenadas guardadas en la NUBE (PostgreSQL) o fallback local
   React.useEffect(() => {
@@ -191,7 +193,7 @@ export default function DespieceInteractivo({
 
     async function cargarCoordenadasNube() {
       try {
-        const res = await fetch(`/api/canones/despiece?canonId=${canonId}&vistaIndex=${vistaIndex}`);
+        const res = await fetch(`/api/equipos/despiece?clave=${clave}&vistaIndex=${vistaIndex}`);
         const data = await res.json();
         if (!cancelado && data.success && Array.isArray(data.piezas) && data.piezas.length > 0) {
           setPiezas(data.piezas);
@@ -210,7 +212,7 @@ export default function DespieceInteractivo({
 
       // Fallback a localStorage local si no se pudo conectar
       try {
-        const saved = localStorage.getItem(STORAGE_KEY);
+        const saved = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
         if (saved) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed) && parsed.length > 0) {
@@ -243,7 +245,7 @@ export default function DespieceInteractivo({
     return () => {
       cancelado = true;
     };
-  }, [STORAGE_KEY, canonId, vistaIndex, vistas, initialPiezas]);
+  }, [STORAGE_KEY, LEGACY_STORAGE_KEY, clave, vistaIndex, vistas, initialPiezas]);
 
   // Click en el diagrama para calibración
   const handleDiagramClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -355,11 +357,11 @@ export default function DespieceInteractivo({
   const handleGuardarCambiosEnNube = async () => {
     try {
       setGuardandoEnNube(true);
-      const res = await fetch('/api/canones/despiece', {
+      const res = await fetch('/api/equipos/despiece', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          canonId,
+          clave,
           vistaIndex,
           piezas: piezasOrdenadas,
         }),
@@ -393,7 +395,7 @@ export default function DespieceInteractivo({
     }
 
     try {
-      await fetch(`/api/canones/despiece?canonId=${canonId}&vistaIndex=${vistaIndex}`, {
+      await fetch(`/api/equipos/despiece?clave=${clave}&vistaIndex=${vistaIndex}`, {
         method: 'DELETE',
       });
 
@@ -442,7 +444,7 @@ export default function DespieceInteractivo({
       <div className="p-4 sm:p-5 bg-slate-50/80 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="p-2 bg-blue-50 text-blue-600 rounded-lg border border-blue-100">
+            <span className="p-2 bg-brand-50 text-brand-600 rounded-lg border border-brand-100">
               <Layers className="w-5 h-5" />
             </span>
             <h2 className="text-xl sm:text-2xl font-black tracking-tight text-slate-800">{titulo}</h2>
@@ -452,11 +454,11 @@ export default function DespieceInteractivo({
 
         {/* Botones de acción rápida en Header */}
         <div className="flex flex-wrap items-center gap-2.5 self-end md:self-center">
-          {/* Selector desplegable de Modelo de Cañón */}
+          {/* Selector desplegable de Modelo de Equipo */}
           <div className="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-xl border border-slate-200 shadow-xs">
             <span className="text-xs font-semibold text-slate-500">Modelo:</span>
             <select
-              value={canonId}
+              value={clave}
               onChange={(e) => {
                 const newModelo = e.target.value;
                 const url = new URL(window.location.href);
@@ -465,7 +467,7 @@ export default function DespieceInteractivo({
               }}
               className="bg-transparent text-xs font-bold text-slate-800 focus:outline-none cursor-pointer"
             >
-              {Object.values(CANONES_DISPONIBLES).map((m) => (
+              {Object.values(DIAGRAMAS_DESPIECE).map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.nombre}
                 </option>
@@ -631,7 +633,7 @@ export default function DespieceInteractivo({
                 onClick={() => setMostrarIndices(!mostrarIndices)}
                 className={`px-2 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${
                   mostrarIndices
-                    ? 'bg-blue-50 text-blue-600 font-bold border border-blue-200'
+                    ? 'bg-brand-50 text-brand-600 font-bold border border-brand-200'
                     : 'bg-slate-100 text-slate-500 border border-slate-200'
                 }`}
                 title={mostrarIndices ? "Ocultar números en la imagen" : "Mostrar números en la imagen"}
@@ -646,8 +648,8 @@ export default function DespieceInteractivo({
 
             {/* Badge de Pieza Activa actual */}
             {piezaActivaInfo && (
-              <div className="animate-fade-in flex items-center gap-2 bg-blue-50 border border-blue-200 text-blue-800 px-3 py-1 rounded-full text-xs font-semibold shadow-xs">
-                <Sparkles className="w-3.5 h-3.5 text-blue-600 animate-pulse" />
+              <div className="animate-fade-in flex items-center gap-2 bg-brand-50 border border-brand-200 text-brand-800 px-3 py-1 rounded-full text-xs font-semibold shadow-xs">
+                <Sparkles className="w-3.5 h-3.5 text-brand-600 animate-pulse" />
                 <span>
                   #{piezaActivaInfo.id}: {piezaActivaInfo.descripcion}
                 </span>
@@ -837,10 +839,10 @@ export default function DespieceInteractivo({
                       modoCalibrador ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
                     } ${
                       isActive
-                        ? 'w-7 h-7 sm:w-8 sm:h-8 bg-blue-600 text-white shadow-lg shadow-blue-500/40 ring-4 ring-blue-200 scale-125 z-30'
+                        ? 'w-7 h-7 sm:w-8 sm:h-8 bg-brand-600 text-white shadow-lg shadow-brand-500/40 ring-4 ring-brand-200 scale-125 z-30'
                         : isMatchingSearch
                         ? 'w-6 h-6 sm:w-7 sm:h-7 bg-amber-500 text-white ring-2 ring-amber-300 scale-110 z-20 animate-bounce'
-                        : 'w-5 h-5 sm:w-6 sm:h-6 bg-slate-800/85 hover:bg-blue-600 text-white border border-white/80 hover:scale-110 z-10 shadow-xs'
+                        : 'w-5 h-5 sm:w-6 sm:h-6 bg-slate-800/85 hover:bg-brand-600 text-white border border-white/80 hover:scale-110 z-10 shadow-xs'
                     }`}
                     title={`#${pieza.id} - ${pieza.descripcion}`}
                   >
@@ -850,7 +852,7 @@ export default function DespieceInteractivo({
 
                     {/* Efecto de Onda al estar activo */}
                     {isActive && (
-                      <span className="absolute inset-0 rounded-full bg-blue-500 animate-ping opacity-30 pointer-events-none" />
+                      <span className="absolute inset-0 rounded-full bg-brand-500 animate-ping opacity-30 pointer-events-none" />
                     )}
                   </button>
                 );
@@ -871,7 +873,7 @@ export default function DespieceInteractivo({
               </button>
 
               <div className="flex items-center gap-2">
-                <Camera size={14} className="text-blue-600" />
+                <Camera size={14} className="text-brand-600" />
                 <span className="text-xs font-bold text-slate-700">
                   {vistas && vistas[vistaIndex] ? vistas[vistaIndex].nombre : `Vista ${vistaIndex + 1} de ${listaImagenes.length}`}
                 </span>
@@ -905,7 +907,7 @@ export default function DespieceInteractivo({
                 placeholder="Buscar por nombre, # o código de parte..."
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition font-medium"
+                className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 transition font-medium"
               />
               {busqueda && (
                 <button
@@ -920,24 +922,24 @@ export default function DespieceInteractivo({
             <div className="flex items-center justify-between text-xs text-slate-500 mt-2.5 px-1 font-medium">
               <span>{piezasFiltradas.length} de {piezas.length} componentes</span>
               {activeId && (
-                <span className="text-blue-600 font-bold">Seleccionado: #{activeId}</span>
+                <span className="text-brand-600 font-bold">Seleccionado: #{activeId}</span>
               )}
             </div>
           </div>
 
           {/* Tarjeta de Ficha de Pieza Seleccionada (Destacado) */}
           {piezaActivaInfo && (
-            <div className="m-4 p-4 rounded-xl bg-blue-50/80 border border-blue-200/80 shadow-xs animate-fade-in">
+            <div className="m-4 p-4 rounded-xl bg-brand-50/80 border border-brand-200/80 shadow-xs animate-fade-in">
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-3">
-                  <span className="w-8 h-8 rounded-lg bg-blue-600 text-white font-black text-sm flex items-center justify-center shadow-xs">
+                  <span className="w-8 h-8 rounded-lg bg-brand-600 text-white font-black text-sm flex items-center justify-center shadow-xs">
                     {piezaActivaInfo.id}
                   </span>
                   <div>
                     <h4 className="text-sm font-bold text-slate-900 leading-tight">
                       {piezaActivaInfo.descripcion}
                     </h4>
-                    <p className="text-xs text-blue-700 font-mono font-bold mt-0.5">
+                    <p className="text-xs text-brand-700 font-mono font-bold mt-0.5">
                       No. Parte: {piezaActivaInfo.noParte}
                     </p>
                   </div>
@@ -958,7 +960,7 @@ export default function DespieceInteractivo({
                   onClick={() => setSelectedId(selectedId === pieza.id ? null : pieza.id)}
                   className={`p-3 sm:px-4 flex items-center justify-between cursor-pointer transition-all duration-150 ${
                     isSelected
-                      ? 'bg-blue-50/90 border-l-4 border-blue-600 text-blue-950 pl-3'
+                      ? 'bg-brand-50/90 border-l-4 border-brand-600 text-brand-900 pl-3'
                       : 'hover:bg-slate-50 text-slate-700'
                   }`}
                 >
@@ -966,14 +968,14 @@ export default function DespieceInteractivo({
                     <span
                       className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
                         isSelected
-                          ? 'bg-blue-600 text-white shadow-xs'
+                          ? 'bg-brand-600 text-white shadow-xs'
                           : 'bg-slate-100 text-slate-600'
                       }`}
                     >
                       {pieza.id}
                     </span>
                     <div className="truncate">
-                      <p className={`text-xs sm:text-sm truncate font-medium ${isSelected ? 'text-blue-900 font-bold' : ''}`}>
+                      <p className={`text-xs sm:text-sm truncate font-medium ${isSelected ? 'text-brand-900 font-bold' : ''}`}>
                         {pieza.descripcion}
                       </p>
                       <p className="text-[11px] text-slate-400 font-mono">
@@ -983,7 +985,7 @@ export default function DespieceInteractivo({
                   </div>
 
                   <span className={`text-[10px] px-2 py-0.5 rounded font-mono shrink-0 font-semibold ${
-                    isSelected ? 'bg-blue-100 text-blue-700 border border-blue-200' : 'text-slate-400 bg-slate-50'
+                    isSelected ? 'bg-brand-100 text-brand-700 border border-brand-200' : 'text-slate-400 bg-slate-50'
                   }`}>
                     Item #{pieza.id}
                   </span>
@@ -1001,10 +1003,10 @@ export default function DespieceInteractivo({
           {/* Footer Informativo */}
           <div className="p-3 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500 flex items-center justify-between">
             <span className="flex items-center gap-1.5 font-medium">
-              <Info className="w-3.5 h-3.5 text-blue-600" />
+              <Info className="w-3.5 h-3.5 text-brand-600" />
               Consulta e identificación de piezas
             </span>
-            <span className="text-slate-400 font-medium">Cañón Destroyer</span>
+            <span className="text-slate-400 font-medium">Modelo {DIAGRAMAS_DESPIECE[clave]?.nombre ?? clave}</span>
           </div>
 
         </div>

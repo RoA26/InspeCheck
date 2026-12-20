@@ -149,7 +149,7 @@ export default function UsuarioConfigPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-            <User className="text-blue-600" size={32} />
+            <User className="text-brand-600" size={32} />
             Configuración de Usuarios
           </h1>
           <p className="text-base text-gray-500 mt-1">
@@ -168,10 +168,10 @@ export default function UsuarioConfigPage() {
 
           <button
             onClick={() => router.push("/usuario/alertas")}
-            className="flex items-center gap-1.5 px-4 py-2 border border-blue-200 bg-blue-50 hover:bg-blue-100/50 text-blue-800 rounded-xl text-sm font-semibold shadow-sm transition-all"
+            className="flex items-center gap-1.5 px-4 py-2 border border-brand-200 bg-brand-50 hover:bg-brand-100/50 text-brand-800 rounded-xl text-sm font-semibold shadow-sm transition-all"
           >
-            <BellRing size={14} className="text-blue-700" />
-            <span>Alertas Cañones</span>
+            <BellRing size={14} className="text-brand-700" />
+            <span>Alertas Equipos</span>
           </button>
 
           <button
@@ -201,12 +201,12 @@ export default function UsuarioConfigPage() {
       <div className="bg-white rounded-2xl border border-gray-150 shadow-sm overflow-hidden p-5 space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <User className="text-blue-600" size={22} />
+            <User className="text-brand-600" size={22} />
             <h2 className="text-lg font-black">Listado de Usuarios</h2>
           </div>
           <button
             onClick={() => setMostrarModalCrear(true)}
-            className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
+            className="flex items-center gap-1.5 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
           >
             <UserPlus size={14} />
             <span>Nuevo Usuario</span>
@@ -250,7 +250,7 @@ export default function UsuarioConfigPage() {
                           ? "bg-red-50 border-red-200 text-red-700"
                           : u.role === "ingeniero"
                             ? "bg-amber-50 border-amber-200 text-amber-700"
-                            : "bg-blue-50 border-blue-200 text-blue-700"
+                            : "bg-brand-50 border-brand-200 text-brand-700"
                       }`}>
                         {u.role}
                       </span>
@@ -276,7 +276,7 @@ export default function UsuarioConfigPage() {
                     <td className="px-6 py-4 text-right">
                       <button
                         onClick={() => abrirModalEditar(u)}
-                        className="p-1.5 hover:bg-blue-50 text-blue-600 rounded-lg transition-all inline-flex items-center gap-1 text-xs font-bold"
+                        className="p-1.5 hover:bg-brand-50 text-brand-600 rounded-lg transition-all inline-flex items-center gap-1 text-xs font-bold"
                         title="Editar usuario"
                       >
                         <Edit size={14} />
@@ -298,7 +298,7 @@ export default function UsuarioConfigPage() {
           <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl flex flex-col z-10 overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
               <h3 className="text-base font-extrabold text-gray-900 flex items-center gap-2">
-                <UserPlus size={18} className="text-blue-600" />
+                <UserPlus size={18} className="text-brand-600" />
                 Registrar Nuevo Usuario
               </h3>
               <button onClick={() => setMostrarModalCrear(false)} className="p-1 text-gray-400 hover:bg-gray-100 rounded-full transition-all">
@@ -314,7 +314,7 @@ export default function UsuarioConfigPage() {
                   value={newUser}
                   onChange={(e) => setNewUser(e.target.value)}
                   placeholder="Ej: s.martinez"
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-sm font-semibold text-gray-700"
+                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-sm font-semibold text-gray-700"
                   required
                 />
               </div>
@@ -326,7 +326,7 @@ export default function UsuarioConfigPage() {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Ingrese contraseña"
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-sm font-semibold text-gray-700"
+                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-sm font-semibold text-gray-700"
                   required
                 />
               </div>
@@ -336,7 +336,7 @@ export default function UsuarioConfigPage() {
                 <select
                   value={newRole}
                   onChange={(e) => setNewRole(e.target.value)}
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-sm font-semibold text-gray-700"
+                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-sm font-semibold text-gray-700"
                 >
                   <option value="usuario">Operador / Usuario</option>
                   <option value="ingeniero">Ingeniero</option>
@@ -354,7 +354,7 @@ export default function UsuarioConfigPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md"
+                  className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-md"
                 >
                   Registrar
                 </button>
@@ -371,7 +371,7 @@ export default function UsuarioConfigPage() {
           <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl flex flex-col z-10 overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
               <h3 className="text-base font-extrabold text-gray-900 flex items-center gap-2">
-                <Edit size={18} className="text-blue-600" />
+                <Edit size={18} className="text-brand-600" />
                 Editar Usuario: {usuarioSeleccionado.user}
               </h3>
               <button onClick={() => setMostrarModalEditar(false)} className="p-1 text-gray-400 hover:bg-gray-100 rounded-full transition-all">
@@ -386,7 +386,7 @@ export default function UsuarioConfigPage() {
                   type="text"
                   value={editUser}
                   onChange={(e) => setEditUser(e.target.value)}
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-sm font-semibold text-gray-700"
+                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-sm font-semibold text-gray-700"
                   required
                 />
               </div>
@@ -400,7 +400,7 @@ export default function UsuarioConfigPage() {
                   value={editPassword}
                   onChange={(e) => setEditPassword(e.target.value)}
                   placeholder="Nueva contraseña opcional"
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-sm font-semibold text-gray-700"
+                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-sm font-semibold text-gray-700"
                 />
               </div>
 
@@ -409,7 +409,7 @@ export default function UsuarioConfigPage() {
                 <select
                   value={editRole}
                   onChange={(e) => setEditRole(e.target.value)}
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-sm font-semibold text-gray-700"
+                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-sm font-semibold text-gray-700"
                 >
                   <option value="usuario">Operador / Usuario</option>
                   <option value="ingeniero">Ingeniero</option>
@@ -423,7 +423,7 @@ export default function UsuarioConfigPage() {
                   id="editActivo"
                   checked={editActivo}
                   onChange={(e) => setEditActivo(e.target.checked)}
-                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                  className="w-4 h-4 text-brand-600 border-gray-300 rounded focus:ring-brand-500"
                 />
                 <label htmlFor="editActivo" className="text-sm font-bold text-gray-700 cursor-pointer">
                   Usuario Activo
@@ -440,7 +440,7 @@ export default function UsuarioConfigPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md"
+                  className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-md"
                 >
                   Guardar Cambios
                 </button>

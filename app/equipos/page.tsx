@@ -13,11 +13,18 @@ import {
   Trash2,
   Wrench,
   X,
+  Shapes,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
-import HojaVida from "@/app/components/canon/hojaVida";
+import HojaVida from "@/app/components/equipo/hojaVida";
 
 type ModelOption = {
+  id: number;
+  nombre: string;
+  tipoEquipoId: number;
+};
+
+type TipoOption = {
   id: number;
   nombre: string;
 };
@@ -27,10 +34,11 @@ type UbicacionOption = {
   nombre: string;
 };
 
-type Canon = {
+type Equipo = {
   id: number;
   codigo: string;
   serie: string | null;
+  tipoEquipoId: number;
   modeloId: number;
   ubicacionId: number;
   estado: string; // "activo", "mantenimiento", "inactivo"
@@ -38,6 +46,10 @@ type Canon = {
   orden: number;
   createdAt: string;
   updatedAt: string;
+  tipoEquipo: {
+    id: number;
+    nombre: string;
+  };
   modelo: {
     nombre: string;
   };
@@ -46,10 +58,11 @@ type Canon = {
   };
 };
 
-type CanonForm = {
+type EquipoForm = {
   id: number | null;
   codigo: string;
   serie: string;
+  tipoEquipoId: string;
   modeloId: string;
   ubicacionId: string;
   estado: string;
@@ -57,10 +70,11 @@ type CanonForm = {
   orden: string;
 };
 
-const FORM_INICIAL: CanonForm = {
+const FORM_INICIAL: EquipoForm = {
   id: null,
   codigo: "",
   serie: "",
+  tipoEquipoId: "",
   modeloId: "",
   ubicacionId: "",
   estado: "activo",
@@ -88,7 +102,7 @@ const obtenerBadgeEstado = (estado: string) => {
 const capitalizar = (texto: string) =>
   texto.charAt(0).toUpperCase() + texto.slice(1);
 
-export default function CanonesPage() {
+export default function EquiposPage() {
   const role = useAuthStore((state) => state.role);
   
   // Reglas de acceso
@@ -97,22 +111,24 @@ export default function CanonesPage() {
   const puedeEliminar = role === "admin";
   const esSoloUsuario = role === "usuario";
 
-  const [canones, setCanones] = useState<Canon[]>([]);
+  const [equipos, setEquipos] = useState<Equipo[]>([]);
   const [modelos, setModelos] = useState<ModelOption[]>([]);
   const [ubicaciones, setUbicaciones] = useState<UbicacionOption[]>([]);
+  const [tiposEquipo, setTiposEquipo] = useState<TipoOption[]>([]);
 
   // Estados de los filtros y búsqueda
   const [busqueda, setBusqueda] = useState("");
+  const [filtroTipo, setFiltroTipo] = useState("");
   const [filtroModelo, setFiltroModelo] = useState("");
   const [filtroUbicacion, setFiltroUbicacion] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("");
   const [mostrarFiltros, setMostrarFiltros] = useState(false);
   const [cargando, setCargando] = useState(true);
-  const [seleccionado, setSeleccionado] = useState<Canon | null>(null);
+  const [seleccionado, setSeleccionado] = useState<Equipo | null>(null);
   const [mostrarDetalle, setMostrarDetalle] = useState(false);
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [editando, setEditando] = useState(false);
-  const [formulario, setFormulario] = useState<CanonForm>(FORM_INICIAL);
+  const [formulario, setFormulario] = useState<EquipoForm>(FORM_INICIAL);
   const [guardando, setGuardando] = useState(false);
   const [paginaActual, setPaginaActual] = useState(1);
   const [mensaje, setMensaje] = useState("");
@@ -127,23 +143,24 @@ export default function CanonesPage() {
 
   const ITEMS_POR_PAGINA = 8;
 
-  // Carga los cañones y las opciones de modelos/ubicaciones para el formulario
+  // Carga los equipos y las opciones de modelos/ubicaciones para el formulario
   const cargarDatos = async () => {
     setCargando(true);
     setMensaje("");
 
     try {
-      const res = await fetch("/api/canones?options=true");
+      const res = await fetch("/api/equipos?options=true");
       const data = await res.json();
-      if (data.canones) {
-        setCanones(data.canones);
+      if (data.equipos) {
+        setEquipos(data.equipos);
         setModelos(data.modelos || []);
         setUbicaciones(data.ubicaciones || []);
+        setTiposEquipo(data.tiposEquipo || []);
       } else {
-        setCanones(data);
+        setEquipos(data);
       }
     } catch {
-      setMensaje("No se pudieron cargar los datos de los cañones.");
+      setMensaje("No se pudieron cargar los datos de los equipos.");
     } finally {
       setCargando(false);
     }
@@ -155,45 +172,66 @@ export default function CanonesPage() {
 
   useEffect(() => {
     setPaginaActual(1);
-  }, [busqueda, filtroModelo, filtroUbicacion, filtroEstado]);
+  }, [busqueda, filtroTipo, filtroModelo, filtroUbicacion, filtroEstado]);
+
+  // Al cambiar de tipo, el filtro de modelo solo se conserva si es de ese tipo
+  const cambiarFiltroTipo = (tipo: string) => {
+    setFiltroTipo(tipo);
+    const modelo = modelos.find((m) => String(m.id) === filtroModelo);
+    if (tipo && modelo && String(modelo.tipoEquipoId) !== tipo) setFiltroModelo("");
+  };
+
+  const modelosDelFiltro = filtroTipo
+    ? modelos.filter((m) => String(m.tipoEquipoId) === filtroTipo)
+    : modelos;
+  const modelosDelFormulario = modelos.filter(
+    (m) => String(m.tipoEquipoId) === formulario.tipoEquipoId
+  );
+  const nombreTipoFormulario =
+    tiposEquipo.find((t) => String(t.id) === formulario.tipoEquipoId)?.nombre ?? "";
 
 
-  // Filtrado de cañones
-  const canonesFiltrados = useMemo(() => {
+  // Filtrado de equipos
+  const equiposFiltrados = useMemo(() => {
     const texto = busqueda.trim().toLowerCase();
 
-    return canones.filter((cn) => {
+    return equipos.filter((cn) => {
       const coincideBusqueda =
         cn.codigo.toLowerCase().includes(texto) ||
         (cn.serie ?? "").toLowerCase().includes(texto) ||
         (cn.descripcion ?? "").toLowerCase().includes(texto) ||
         cn.modelo.nombre.toLowerCase().includes(texto) ||
+        cn.tipoEquipo.nombre.toLowerCase().includes(texto) ||
         cn.ubicacion.nombre.toLowerCase().includes(texto) ||
         String(cn.id).includes(texto);
 
+      const coincideTipo = !filtroTipo || String(cn.tipoEquipoId) === filtroTipo;
       const coincideModelo = !filtroModelo || String(cn.modeloId) === filtroModelo;
       const coincideUbicacion = !filtroUbicacion || String(cn.ubicacionId) === filtroUbicacion;
       const coincideEstado = !filtroEstado || cn.estado.toLowerCase() === filtroEstado.toLowerCase();
 
-      return coincideBusqueda && coincideModelo && coincideUbicacion && coincideEstado;
+      return coincideBusqueda && coincideTipo && coincideModelo && coincideUbicacion && coincideEstado;
     });
-  }, [busqueda, filtroModelo, filtroUbicacion, filtroEstado, canones]);
+  }, [busqueda, filtroTipo, filtroModelo, filtroUbicacion, filtroEstado, equipos]);
 
-  const totalPaginas = Math.ceil(canonesFiltrados.length / ITEMS_POR_PAGINA);
+  const totalPaginas = Math.ceil(equiposFiltrados.length / ITEMS_POR_PAGINA);
   const inicio = (paginaActual - 1) * ITEMS_POR_PAGINA;
-  const canonesPagina = canonesFiltrados.slice(inicio, inicio + ITEMS_POR_PAGINA);
+  const equiposPagina = equiposFiltrados.slice(inicio, inicio + ITEMS_POR_PAGINA);
 
   const abrirNuevo = () => {
-    setFormulario(FORM_INICIAL);
+    // Si hay un tipo filtrado (o uno solo), el nuevo equipo arranca con ese tipo
+    const tipoInicial = filtroTipo || (tiposEquipo.length === 1 ? String(tiposEquipo[0].id) : "");
+    setFormulario({ ...FORM_INICIAL, tipoEquipoId: tipoInicial });
     setEditando(false);
     setMostrarFormulario(true);
   };
 
-  const abrirEditar = (cn: Canon) => {
+  const abrirEditar = (cn: Equipo) => {
     setFormulario({
       id: cn.id,
       codigo: cn.codigo,
       serie: cn.serie ?? "",
+      tipoEquipoId: String(cn.tipoEquipoId),
       modeloId: String(cn.modeloId),
       ubicacionId: String(cn.ubicacionId),
       estado: cn.estado,
@@ -204,13 +242,13 @@ export default function CanonesPage() {
     setMostrarFormulario(true);
   };
 
-  const guardarCanon = async (event: React.FormEvent<HTMLFormElement>) => {
+  const guardarEquipo = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setGuardando(true);
     setMensaje("");
 
     try {
-      const res = await fetch("/api/canones", {
+      const res = await fetch("/api/equipos", {
         method: editando ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formulario),
@@ -218,7 +256,7 @@ export default function CanonesPage() {
 
       if (!res.ok) {
         const error = await res.json();
-        throw new Error(error.message || "No se pudo guardar el cañón");
+        throw new Error(error.message || "No se pudo guardar el equipo");
       }
 
       await cargarDatos();
@@ -226,7 +264,7 @@ export default function CanonesPage() {
       setFormulario(FORM_INICIAL);
     } catch (error) {
       setMensaje(
-        error instanceof Error ? error.message : "Error al guardar el cañón"
+        error instanceof Error ? error.message : "Error al guardar el equipo"
       );
     } finally {
       setGuardando(false);
@@ -235,7 +273,7 @@ export default function CanonesPage() {
 
   const guardarNuevoModelo = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nuevoModeloNombre.trim()) return;
+    if (!nuevoModeloNombre.trim() || !formulario.tipoEquipoId) return;
     setCreandoModelo(true);
     setErrorModelo("");
 
@@ -246,6 +284,7 @@ export default function CanonesPage() {
         body: JSON.stringify({
           nombre: nuevoModeloNombre,
           descripcion: nuevoModeloDesc,
+          tipoEquipoId: Number(formulario.tipoEquipoId),
         }),
       });
 
@@ -257,11 +296,18 @@ export default function CanonesPage() {
       const modeloCreado = await res.json();
       // Agregamos al estado de modelos y lo ordenamos por nombre
       setModelos((prev) =>
-        [...prev, { id: modeloCreado.id, nombre: modeloCreado.nombre }].sort(
+        [
+          ...prev,
+          {
+            id: modeloCreado.id,
+            nombre: modeloCreado.nombre,
+            tipoEquipoId: modeloCreado.tipoEquipoId,
+          },
+        ].sort(
           (a, b) => a.nombre.localeCompare(b.nombre)
         )
       );
-      // Lo auto-seleccionamos en el formulario del cañón
+      // Lo auto-seleccionamos en el formulario del equipo
       setFormulario((prev) => ({ ...prev, modeloId: String(modeloCreado.id) }));
       
       setNuevoModeloNombre("");
@@ -276,13 +322,13 @@ export default function CanonesPage() {
     }
   };
 
-  const eliminarCanon = async (id: number, codigo: string) => {
-    if (!confirm(`¿Eliminar el cañón con código "${codigo}"?`)) {
+  const eliminarEquipo = async (id: number, codigo: string) => {
+    if (!confirm(`¿Eliminar el equipo con código "${codigo}"?`)) {
       return;
     }
 
     try {
-      const res = await fetch("/api/canones", {
+      const res = await fetch("/api/equipos", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
@@ -290,7 +336,7 @@ export default function CanonesPage() {
 
       if (!res.ok) {
         const error = await res.json();
-        throw new Error(error.message || "No se pudo eliminar el cañón");
+        throw new Error(error.message || "No se pudo eliminar el equipo");
       }
 
       await cargarDatos();
@@ -300,7 +346,7 @@ export default function CanonesPage() {
       }
     } catch (error) {
       setMensaje(
-        error instanceof Error ? error.message : "Error al eliminar el cañón"
+        error instanceof Error ? error.message : "Error al eliminar el equipo"
       );
     }
   };
@@ -309,12 +355,12 @@ export default function CanonesPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-1">
         <h1 className="text-3xl font-bold text-gray-900 tracking-tight">
-          Cañones
+          Equipos
         </h1>
         <div className="flex items-center text-sm text-gray-500">
           <span>Configuración</span>
           <span className="mx-2 text-gray-300">/</span>
-          <span className="text-blue-600 font-medium">Cañones</span>
+          <span className="text-brand-600 font-medium">Equipos</span>
         </div>
       </div>
 
@@ -327,6 +373,7 @@ export default function CanonesPage() {
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
         <div className="p-4 md:p-6 flex flex-col gap-4 bg-white border-b border-gray-50">
           <div className="flex flex-col md:flex-row gap-4 justify-between items-center">
+            <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
             <div className="relative w-full md:w-96">
               <Search
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
@@ -334,11 +381,31 @@ export default function CanonesPage() {
               />
               <input
                 type="text"
-                placeholder="Buscar por código, serie, modelo, ubicación..."
+                placeholder="Buscar por código, serie, tipo, modelo, ubicación..."
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all"
               />
+            </div>
+            <div className="relative w-full sm:w-56">
+              <Shapes
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+                size={18}
+              />
+              <select
+                value={filtroTipo}
+                onChange={(e) => cambiarFiltroTipo(e.target.value)}
+                aria-label="Filtrar por tipo de equipo"
+                className="w-full pl-10 pr-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all"
+              >
+                <option value="">Todos los tipos</option>
+                {tiposEquipo.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
             </div>
 
             <div className="flex items-center gap-3 w-full md:w-auto">
@@ -346,7 +413,7 @@ export default function CanonesPage() {
                 onClick={() => setMostrarFiltros((value) => !value)}
                 className={`flex items-center gap-2 px-4 py-2.5 border rounded-xl transition-colors shadow-sm font-medium ${
                   mostrarFiltros
-                    ? "bg-blue-50 border-blue-300 text-blue-700"
+                    ? "bg-brand-50 border-brand-300 text-brand-700"
                     : "bg-white border-gray-200 text-gray-700 hover:bg-gray-50"
                 }`}
               >
@@ -357,15 +424,25 @@ export default function CanonesPage() {
               {puedeCrear && (
                 <button
                   onClick={abrirNuevo}
-                  className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors shadow-lg shadow-blue-500/20 font-semibold"
+                  className="flex items-center gap-2 px-5 py-2.5 bg-brand-600 text-white rounded-xl hover:bg-brand-700 transition-colors shadow-lg shadow-brand-500/20 font-semibold"
                 >
                   <Plus size={20} />
-                  <span>Nuevo Cañón</span>
+                  <span>Nuevo Equipo</span>
                 </button>
               )}
 
+              {role === "admin" && (
+                <Link
+                  href="/configuracion/tipos-equipo"
+                  className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors text-gray-700 font-medium"
+                >
+                  <Shapes size={18} />
+                  <span>Tipos y modelos</span>
+                </Link>
+              )}
+
               <Link
-                href="/canones/despiece?from=canones"
+                href="/equipos/despiece?from=equipos"
                 className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors text-gray-700 font-medium"
               >
                 <Wrench size={18} />
@@ -383,10 +460,10 @@ export default function CanonesPage() {
                 <select
                   value={filtroModelo}
                   onChange={(e) => setFiltroModelo(e.target.value)}
-                  className="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                  className="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
                 >
                   <option value="">Todos</option>
-                  {modelos.map((m) => (
+                  {modelosDelFiltro.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.nombre}
                     </option>
@@ -401,7 +478,7 @@ export default function CanonesPage() {
                 <select
                   value={filtroUbicacion}
                   onChange={(e) => setFiltroUbicacion(e.target.value)}
-                  className="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                  className="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
                 >
                   <option value="">Todas</option>
                   {ubicaciones.map((u) => (
@@ -419,7 +496,7 @@ export default function CanonesPage() {
                 <select
                   value={filtroEstado}
                   onChange={(e) => setFiltroEstado(e.target.value)}
-                  className="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                  className="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
                 >
                   <option value="">Todos</option>
                   <option value="activo">Activo</option>
@@ -428,11 +505,12 @@ export default function CanonesPage() {
                 </select>
               </div>
 
-              {(filtroModelo || filtroUbicacion || filtroEstado || busqueda) && (
+              {(filtroTipo || filtroModelo || filtroUbicacion || filtroEstado || busqueda) && (
                 <div className="flex items-end">
                   <button
                     onClick={() => {
                       setBusqueda("");
+                      setFiltroTipo("");
                       setFiltroModelo("");
                       setFiltroUbicacion("");
                       setFiltroEstado("");
@@ -461,6 +539,9 @@ export default function CanonesPage() {
                   Serie
                 </th>
                 <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  Tipo
+                </th>
+                <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
                   Modelo
                 </th>
                 <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
@@ -478,25 +559,25 @@ export default function CanonesPage() {
             <tbody className="divide-y divide-gray-100">
               {cargando ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center text-gray-400">
-                    Cargando cañones...
+                  <td colSpan={8} className="px-6 py-12 text-center text-gray-400">
+                    Cargando equipos...
                   </td>
                 </tr>
-              ) : canonesPagina.length === 0 ? (
+              ) : equiposPagina.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center text-gray-400">
-                    No se encontraron cañones
+                  <td colSpan={8} className="px-6 py-12 text-center text-gray-400">
+                    No se encontraron equipos
                   </td>
                 </tr>
               ) : (
-                canonesPagina.map((cn) => (
+                equiposPagina.map((cn) => (
                   <tr
                     key={cn.id}
                     onClick={() => {
                       setSeleccionado(cn);
                       setMostrarDetalle(true);
                     }}
-                    className="transition-colors group cursor-pointer hover:bg-blue-50/30"
+                    className="transition-colors group cursor-pointer hover:bg-brand-50/30"
                   >
                     <td className="px-6 py-4">
                       <span className="text-sm font-bold text-gray-700">
@@ -504,12 +585,15 @@ export default function CanonesPage() {
                       </span>
                     </td>
                     <td className="px-6 py-4">
-                      <span className="text-sm font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
+                      <span className="text-sm font-semibold text-brand-600 bg-brand-50 px-2 py-0.5 rounded-md border border-brand-100">
                         {cn.orden}
                       </span>
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-900">
                       {mostrarTexto(cn.serie, "---")}
+                    </td>
+                    <td className="px-6 py-4 text-sm text-gray-700">
+                      {cn.tipoEquipo.nombre}
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-900">
                       {cn.modelo.nombre}
@@ -535,7 +619,7 @@ export default function CanonesPage() {
                             setSeleccionado(cn);
                             setMostrarDetalle(true);
                           }}
-                          className="p-2 rounded-full hover:bg-blue-50 text-blue-600 transition-colors"
+                          className="p-2 rounded-full hover:bg-brand-50 text-brand-600 transition-colors"
                           aria-label="Ver detalle"
                         >
                           <Eye size={18} />
@@ -549,7 +633,7 @@ export default function CanonesPage() {
                               abrirEditar(cn);
                             }}
                             className="p-2 rounded-full hover:bg-amber-50 text-amber-600 transition-colors"
-                            aria-label="Editar cañón"
+                            aria-label="Editar equipo"
                           >
                             <Pencil size={18} />
                           </button>
@@ -560,10 +644,10 @@ export default function CanonesPage() {
                           <button
                             onClick={(event) => {
                               event.stopPropagation();
-                              void eliminarCanon(cn.id, cn.codigo);
+                              void eliminarEquipo(cn.id, cn.codigo);
                             }}
                             className="p-2 rounded-full hover:bg-red-50 text-red-600 transition-colors"
-                            aria-label="Eliminar cañón"
+                            aria-label="Eliminar equipo"
                           >
                             <Trash2 size={18} />
                           </button>
@@ -588,10 +672,10 @@ export default function CanonesPage() {
               <div className="flex items-start justify-between gap-4 pb-4 border-b border-gray-100">
                 <div>
                   <h2 className="text-xl font-bold text-gray-900">
-                    Detalle de Cañón
+                    Detalle de Equipo
                   </h2>
                   <p className="text-sm text-gray-500 mt-1">
-                    Información detallada del cañón registrado.
+                    Información detallada del equipo registrado.
                   </p>
                 </div>
                 <button
@@ -605,7 +689,7 @@ export default function CanonesPage() {
               <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <div className="text-xs text-gray-400 uppercase font-semibold">
-                    Código de Cañón
+                    Código de Equipo
                   </div>
                   <div className="mt-0.5 text-sm text-gray-800 font-bold">
                     {seleccionado.codigo}
@@ -629,7 +713,7 @@ export default function CanonesPage() {
                   <div className="text-xs text-gray-400 uppercase font-semibold">
                     Orden (en Ubicación)
                   </div>
-                  <div className="mt-0.5 text-sm text-blue-600 font-bold">
+                  <div className="mt-0.5 text-sm text-brand-600 font-bold">
                     {seleccionado.orden}
                   </div>
                 </div>
@@ -643,10 +727,10 @@ export default function CanonesPage() {
                 </div>
                 <div>
                   <div className="text-xs text-gray-400 uppercase font-semibold">
-                    Modelo
+                    Tipo y modelo
                   </div>
                   <div className="mt-0.5 text-sm text-gray-800 font-medium">
-                    {seleccionado.modelo.nombre}
+                    {seleccionado.tipoEquipo.nombre} · {seleccionado.modelo.nombre}
                   </div>
                 </div>
                 <div>
@@ -704,14 +788,14 @@ export default function CanonesPage() {
                       setMostrarDetalle(false);
                       abrirEditar(seleccionado);
                     }}
-                    className="px-4 py-2 rounded-xl bg-blue-50 text-blue-700 font-semibold hover:bg-blue-100 transition-colors"
+                    className="px-4 py-2 rounded-xl bg-brand-50 text-brand-700 font-semibold hover:bg-brand-100 transition-colors"
                   >
                     Editar
                   </button>
                 )}
                 <button
                   onClick={() => setMostrarDetalle(false)}
-                  className="px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700 transition-colors"
+                  className="px-4 py-2 rounded-xl bg-brand-600 text-white font-semibold hover:bg-brand-700 transition-colors"
                 >
                   Cerrar
                 </button>
@@ -723,7 +807,7 @@ export default function CanonesPage() {
         {/* Modal con la Hoja de Vida */}
         {mostrarHojaVida && seleccionado && (
           <HojaVida
-            canonId={seleccionado.id}
+            equipoId={seleccionado.id}
             onClose={() => setMostrarHojaVida(false)}
             onSaved={() => void cargarDatos()}
           />
@@ -737,18 +821,18 @@ export default function CanonesPage() {
               onClick={() => setMostrarFormulario(false)}
             />
             <form
-              onSubmit={guardarCanon}
+              onSubmit={guardarEquipo}
               className="relative bg-white rounded-2xl shadow-lg w-full max-w-xl mx-4 p-6 z-10"
             >
               <div className="flex items-start justify-between gap-4 pb-4 border-b border-gray-100">
                 <div>
                   <h2 className="text-xl font-bold text-gray-900">
-                    {editando ? "Editar Cañón" : "Nuevo Cañón"}
+                    {editando ? "Editar Equipo" : "Nuevo Equipo"}
                   </h2>
                   <p className="text-sm text-gray-500 mt-1">
                     {editando && role !== "admin"
-                      ? "Puedes editar el estado y la descripción de este cañón."
-                      : "Completa los datos del cañón."}
+                      ? "Puedes editar el estado y la descripción de este equipo."
+                      : "Completa los datos del equipo."}
                   </p>
                 </div>
                 <button
@@ -763,7 +847,7 @@ export default function CanonesPage() {
               <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">
-                    Código del Cañón
+                    Código del Equipo
                   </label>
                   <input
                     value={formulario.codigo}
@@ -774,7 +858,7 @@ export default function CanonesPage() {
                       }))
                     }
                     disabled={editando && role !== "admin"}
-                    className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                     placeholder="Código único"
                     required
                   />
@@ -792,13 +876,38 @@ export default function CanonesPage() {
                       }))
                     }
                     disabled={editando && role !== "admin"}
-                    className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                     placeholder="Número de serie opcional"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">
-                    Modelo de Cañón
+                    Tipo de Equipo
+                  </label>
+                  <select
+                    value={formulario.tipoEquipoId}
+                    onChange={(e) =>
+                      setFormulario((prev) => ({
+                        ...prev,
+                        tipoEquipoId: e.target.value,
+                        modeloId: "", // el modelo depende del tipo
+                      }))
+                    }
+                    disabled={editando && role !== "admin"}
+                    className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                    required
+                  >
+                    <option value="">Selecciona un tipo...</option>
+                    {tiposEquipo.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">
+                    Modelo de Equipo
                   </label>
                   <div className="flex gap-2">
                     <select
@@ -809,12 +918,14 @@ export default function CanonesPage() {
                           modeloId: e.target.value,
                         }))
                       }
-                      disabled={editando && role !== "admin"}
-                      className="flex-1 px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                      disabled={(editando && role !== "admin") || !formulario.tipoEquipoId}
+                      className="flex-1 min-w-0 px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all text-sm disabled:opacity-60 disabled:cursor-not-allowed"
                       required
                     >
-                      <option value="">Selecciona un modelo...</option>
-                      {modelos.map((m) => (
+                      <option value="">
+                        {formulario.tipoEquipoId ? "Selecciona un modelo..." : "Elige primero el tipo"}
+                      </option>
+                      {modelosDelFormulario.map((m) => (
                         <option key={m.id} value={m.id}>
                           {m.nombre}
                         </option>
@@ -824,9 +935,10 @@ export default function CanonesPage() {
                     {role === "admin" && (
                       <button
                         type="button"
+                        disabled={!formulario.tipoEquipoId}
                         onClick={() => setMostrarFormModelo(true)}
-                        className="p-2.5 bg-blue-50 text-blue-600 rounded-xl hover:bg-blue-100 transition-colors border border-blue-200 flex items-center justify-center shrink-0"
-                        title="Crear Nuevo Modelo"
+                        className="p-2.5 bg-brand-50 text-brand-600 rounded-xl hover:bg-brand-100 transition-colors border border-brand-200 flex items-center justify-center shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                        title={formulario.tipoEquipoId ? "Crear nuevo modelo" : "Elige primero el tipo de equipo"}
                       >
                         <Plus size={20} />
                       </button>
@@ -846,7 +958,7 @@ export default function CanonesPage() {
                       }))
                     }
                     disabled={editando && role !== "admin"}
-                    className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all text-sm disabled:opacity-60 disabled:cursor-not-allowed"
                     required
                   >
                     <option value="">Selecciona una ubicación...</option>
@@ -872,7 +984,7 @@ export default function CanonesPage() {
                       }))
                     }
                     disabled={editando && role !== "admin"}
-                    className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                     placeholder="Ej: 1"
                     min="0"
                     required
@@ -881,7 +993,7 @@ export default function CanonesPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">
-                    Estado del Cañón
+                    Estado del Equipo
                   </label>
                   <select
                     value={formulario.estado}
@@ -891,7 +1003,7 @@ export default function CanonesPage() {
                         estado: e.target.value,
                       }))
                     }
-                    className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-sm"
+                    className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all text-sm"
                     required
                   >
                     <option value="activo">Activo</option>
@@ -912,8 +1024,8 @@ export default function CanonesPage() {
                         descripcion: e.target.value,
                       }))
                     }
-                    className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-sm min-h-[80px]"
-                    placeholder="Descripción o notas adicionales del cañón..."
+                    className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all text-sm min-h-[80px]"
+                    placeholder="Descripción o notas adicionales del equipo..."
                   />
                 </div>
               </div>
@@ -929,7 +1041,7 @@ export default function CanonesPage() {
                 <button
                   type="submit"
                   disabled={guardando}
-                  className="px-5 py-2 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700 transition-colors disabled:opacity-70"
+                  className="px-5 py-2 rounded-xl bg-brand-600 text-white font-semibold hover:bg-brand-700 transition-colors disabled:opacity-70"
                 >
                   {guardando
                     ? "Guardando..."
@@ -947,17 +1059,17 @@ export default function CanonesPage() {
           <p className="text-sm text-gray-500">
             Mostrando{" "}
             <span className="font-semibold text-gray-900">
-              {canonesFiltrados.length === 0
+              {equiposFiltrados.length === 0
                 ? 0
-                : Math.min(inicio + 1, canonesFiltrados.length)}
+                : Math.min(inicio + 1, equiposFiltrados.length)}
             </span>{" "}
             a{" "}
             <span className="font-semibold text-gray-900">
-              {Math.min(inicio + ITEMS_POR_PAGINA, canonesFiltrados.length)}
+              {Math.min(inicio + ITEMS_POR_PAGINA, equiposFiltrados.length)}
             </span>{" "}
             de{" "}
             <span className="font-semibold text-gray-900">
-              {canonesFiltrados.length}
+              {equiposFiltrados.length}
             </span>{" "}
             registros
           </p>
@@ -996,7 +1108,7 @@ export default function CanonesPage() {
                       onClick={() => setPaginaActual(p as number)}
                       className={`w-9 h-9 flex items-center justify-center rounded-lg font-medium text-sm transition-colors ${
                         paginaActual === p
-                          ? "bg-blue-600 text-white shadow-sm"
+                          ? "bg-brand-600 text-white shadow-sm"
                           : "hover:bg-gray-50 text-gray-600 border border-transparent hover:border-gray-200"
                       }`}
                     >
@@ -1033,10 +1145,10 @@ export default function CanonesPage() {
             <div className="flex items-start justify-between gap-4 pb-4 border-b border-gray-100">
               <div>
                 <h3 className="text-lg font-bold text-gray-900">
-                  Nuevo Modelo de Cañón
+                  Nuevo Modelo de Equipo
                 </h3>
                 <p className="text-xs text-gray-500 mt-1">
-                  Crea un nuevo modelo/tipo de cañón.
+                  Se agregará al tipo {nombreTipoFormulario}.
                 </p>
               </div>
               <button
@@ -1062,8 +1174,8 @@ export default function CanonesPage() {
                 <input
                   value={nuevoModeloNombre}
                   onChange={(e) => setNuevoModeloNombre(e.target.value)}
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-sm"
-                  placeholder="Ej: DESTROY / XHV"
+                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all text-sm"
+                  placeholder="Ej: Modelo A"
                   required
                 />
               </div>
@@ -1074,7 +1186,7 @@ export default function CanonesPage() {
                 <textarea
                   value={nuevoModeloDesc}
                   onChange={(e) => setNuevoModeloDesc(e.target.value)}
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-sm min-h-[80px]"
+                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all text-sm min-h-[80px]"
                   placeholder="Descripción opcional"
                 />
               </div>
@@ -1091,7 +1203,7 @@ export default function CanonesPage() {
               <button
                 type="submit"
                 disabled={creandoModelo}
-                className="px-4 py-1.5 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700 transition-colors disabled:opacity-70 text-sm"
+                className="px-4 py-1.5 rounded-xl bg-brand-600 text-white font-semibold hover:bg-brand-700 transition-colors disabled:opacity-70 text-sm"
               >
                 {creandoModelo ? "Guardando..." : "Guardar Modelo"}
               </button>

@@ -21,7 +21,7 @@ type UbicacionOption = {
   nombre: string;
 };
 
-type CanonOption = {
+type EquipoOption = {
   id: number;
   codigo: string;
   modeloId: number;
@@ -32,12 +32,12 @@ type CanonOption = {
 
 type MaintenanceHistory = {
   id: number;
-  canonId: number;
+  equipoId: number;
   usuarioId: number;
   fecha: string;
   tipo: string;
   observacionGeneral: string | null;
-  canon: {
+  equipo: {
     codigo: string;
     modeloId: number;
     ubicacionId: number;
@@ -65,11 +65,11 @@ export default function HistorialMantenimientoMovilPage() {
   // Estados de datos
   const [historial, setHistorial] = useState<MaintenanceHistory[]>([]);
   const [ubicaciones, setUbicaciones] = useState<UbicacionOption[]>([]);
-  const [canones, setCanones] = useState<CanonOption[]>([]);
+  const [equipos, setEquipos] = useState<EquipoOption[]>([]);
 
   // Estados de filtros
   const [filtroUbicacionId, setFiltroUbicacionId] = useState<string>("");
-  const [filtroCanonId, setFiltroCanonId] = useState<string>("");
+  const [filtroEquipoId, setFiltroEquipoId] = useState<string>("");
   const [filtroFecha, setFiltroFecha] = useState<string>("");
   const [mostrarFiltros, setMostrarFiltros] = useState<boolean>(false);
 
@@ -83,7 +83,7 @@ export default function HistorialMantenimientoMovilPage() {
         const [resHist, resUbs, resCan] = await Promise.all([
           fetch("/api/mantenimientos"),
           fetch("/api/ubicaciones"),
-          fetch("/api/canones")
+          fetch("/api/equipos")
         ]);
 
         if (resHist.ok) {
@@ -95,7 +95,7 @@ export default function HistorialMantenimientoMovilPage() {
         }
         if (resCan.ok) {
           const dataCan = await resCan.json();
-          setCanones(dataCan.canones || dataCan || []);
+          setEquipos(dataCan.equipos || dataCan || []);
         }
       } catch (err) {
         console.error(err);
@@ -106,25 +106,25 @@ export default function HistorialMantenimientoMovilPage() {
     cargarDatos();
   }, []);
 
-  // Filtrar cañones por ubicación seleccionada en filtros
-  const canonesFiltrados = useMemo(() => {
-    if (!filtroUbicacionId) return canones;
-    return canones.filter((c) => c.ubicacionId === Number(filtroUbicacionId));
-  }, [canones, filtroUbicacionId]);
+  // Filtrar equipos por ubicación seleccionada en filtros
+  const equiposFiltrados = useMemo(() => {
+    if (!filtroUbicacionId) return equipos;
+    return equipos.filter((c) => c.ubicacionId === Number(filtroUbicacionId));
+  }, [equipos, filtroUbicacionId]);
 
-  // Resetear cañón cuando cambia ubicación en filtros
+  // Resetear equipo cuando cambia ubicación en filtros
   useEffect(() => {
-    setFiltroCanonId("");
+    setFiltroEquipoId("");
   }, [filtroUbicacionId]);
 
   // Filtrar e invertir el historial (más reciente primero)
   const historialFiltrado = useMemo(() => {
     return historial
       .filter((m) => {
-        if (filtroUbicacionId && m.canon.ubicacionId !== Number(filtroUbicacionId)) {
+        if (filtroUbicacionId && m.equipo.ubicacionId !== Number(filtroUbicacionId)) {
           return false;
         }
-        if (filtroCanonId && m.canonId !== Number(filtroCanonId)) {
+        if (filtroEquipoId && m.equipoId !== Number(filtroEquipoId)) {
           return false;
         }
         if (filtroFecha) {
@@ -134,11 +134,11 @@ export default function HistorialMantenimientoMovilPage() {
         return true;
       })
       .sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
-  }, [historial, filtroUbicacionId, filtroCanonId, filtroFecha]);
+  }, [historial, filtroUbicacionId, filtroEquipoId, filtroFecha]);
 
   const limpiarFiltros = () => {
     setFiltroUbicacionId("");
-    setFiltroCanonId("");
+    setFiltroEquipoId("");
     setFiltroFecha("");
   };
 
@@ -167,10 +167,10 @@ export default function HistorialMantenimientoMovilPage() {
             className="w-full px-4 py-3.5 flex items-center justify-between font-bold text-base text-slate-700 bg-slate-50/50 hover:bg-slate-50 transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-1.5">
-              <ListFilter size={16} className="text-blue-600" />
+              <ListFilter size={16} className="text-brand-600" />
               <span>Filtros de Búsqueda</span>
             </div>
-            <span className="text-sm text-blue-600 font-bold bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
+            <span className="text-sm text-brand-600 font-bold bg-brand-50 px-2 py-0.5 rounded-full border border-brand-100">
               {mostrarFiltros ? "Ocultar" : "Mostrar"}
             </span>
           </button>
@@ -194,14 +194,14 @@ export default function HistorialMantenimientoMovilPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-bold text-slate-450 uppercase mb-1">Cañón</label>
+                <label className="block text-sm font-bold text-slate-450 uppercase mb-1">Equipo</label>
                 <select
-                  value={filtroCanonId}
-                  onChange={(e) => setFiltroCanonId(e.target.value)}
+                  value={filtroEquipoId}
+                  onChange={(e) => setFiltroEquipoId(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-[16px] md:text-sm font-semibold text-slate-700 h-10"
                 >
-                  <option value="">Todos los cañones</option>
-                  {canonesFiltrados.map((c) => (
+                  <option value="">Todos los equipos</option>
+                  {equiposFiltrados.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.codigo}
                     </option>
@@ -221,7 +221,7 @@ export default function HistorialMantenimientoMovilPage() {
 
               <button
                 onClick={limpiarFiltros}
-                disabled={!filtroUbicacionId && !filtroCanonId && !filtroFecha}
+                disabled={!filtroUbicacionId && !filtroEquipoId && !filtroFecha}
                 className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-600 font-bold rounded-lg text-base flex items-center justify-center gap-1 cursor-pointer"
               >
                 Limpiar Filtros
@@ -233,7 +233,7 @@ export default function HistorialMantenimientoMovilPage() {
         {/* Listado de intervenciones */}
         {cargando ? (
           <div className="flex flex-col items-center justify-center p-12 bg-white rounded-xl border border-slate-100">
-            <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-3" />
+            <div className="w-8 h-8 border-4 border-brand-500 border-t-transparent rounded-full animate-spin mb-3" />
             <span className="text-sm font-bold text-slate-400">Cargando historial...</span>
           </div>
         ) : historialFiltrado.length === 0 ? (
@@ -257,12 +257,12 @@ export default function HistorialMantenimientoMovilPage() {
                     className="p-4 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-50/50"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="bg-blue-50 text-blue-600 p-2 rounded-xl">
+                      <div className="bg-brand-50 text-brand-600 p-2 rounded-xl">
                         <Wrench size={18} />
                       </div>
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-sm font-bold text-slate-800">Cañón: {m.canon.codigo}</span>
+                          <span className="text-sm font-bold text-slate-800">Equipo: {m.equipo.codigo}</span>
                           <span className="bg-slate-100 text-slate-700 text-xs font-extrabold uppercase px-2 py-0.5 rounded">
                             {m.tipo}
                           </span>
@@ -304,7 +304,7 @@ export default function HistorialMantenimientoMovilPage() {
                         
                         <div className="space-y-2">
                           {m.detalles.map((d) => {
-                            let badgeColor = "bg-blue-100 text-blue-700";
+                            let badgeColor = "bg-brand-100 text-brand-700";
                             if (d.accion === "cambio") badgeColor = "bg-emerald-100 text-emerald-700";
                             if (d.accion === "limpieza") badgeColor = "bg-indigo-100 text-indigo-700";
                             if (d.accion === "reparacion") badgeColor = "bg-amber-100 text-amber-700";
