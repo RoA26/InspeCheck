@@ -1,0 +1,364 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Usuarios {
+  id                Int                  @id @default(autoincrement())
+  user              String
+  password          String
+  role              String
+  activo            Boolean              @default(true)
+  fechaExpiracion   DateTime?
+  enLinea           Boolean              @default(false)
+  ultimaConexion    DateTime?
+  ultimaDesconexion DateTime?
+  
+  // Relaciones
+  jornadas          JornadasInspeccion[]
+  mantenimientos    Mantenimientos[]
+}
+
+// 1. Ubicaciones
+model Ubicaciones {
+  id          Int                  @id @default(autoincrement())
+  nombre      String
+  descripcion String?
+  activo      Boolean              @default(true)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  // Relaciones
+  canones     Canones[]
+  jornadas    JornadasInspeccion[]
+  checklists  UbicacionChecklist[]
+}
+
+// 2. Modelos de Cañón
+model Modelos {
+  id          Int               @id @default(autoincrement())
+  nombre      String
+  descripcion String?
+  activo      Boolean           @default(true)
+
+  // Relaciones
+  canones     Canones[]
+  piezas      Piezas[]
+}
+
+// 3. Cañones
+model Canones {
+  id           Int            @id @default(autoincrement())
+  codigo       String
+  serie        String?
+  modeloId     Int
+  ubicacionId  Int
+  estado       String         @default("activo")
+  descripcion  String?
+  orden        Int            @default(0)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  // Relaciones
+  modelo        Modelos               @relation(fields: [modeloId], references: [id])
+  ubicacion     Ubicaciones           @relation(fields: [ubicacionId], references: [id])
+  inspecciones  Inspecciones[]
+  alertasConfig AlertasConfig[]
+  hojaVida      HojaVidaCanon?
+  mantenimientos Mantenimientos[]
+  canonPiezas    CanonPiezaInstalada[]
+}
+
+// 4. Checklist Items (Administrables)
+model ChecklistItems {
+  id            Int                   @id @default(autoincrement())
+  nombre        String
+  descripcion   String?
+  tipo          String                // ej. "boolean", "text", "select"
+  orden         Int
+  activo        Boolean               @default(true)
+  critico       Boolean               @default(false)
+  obligatorio   Boolean               @default(true)
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  // Relaciones
+  ubicaciones   UbicacionChecklist[]
+  respuestas    RespuestasChecklist[]
+  alertasConfig AlertasConfig[]
+  columnMapping ColumnMapping? @relation(name: "ColumnMappingToItem")
+  piezaMappings ChecklistItemPieza[]
+}
+
+// 5. UbicacionChecklist (Asociación entre Ubicaciones y ChecklistItems)
+model UbicacionChecklist {
+  ubicacionId  Int
+  itemId       Int
+  orden        Int
+
+  // Relaciones
+  ubicacion    Ubicaciones    @relation(fields: [ubicacionId], references: [id])
+  item         ChecklistItems @relation(fields: [itemId], references: [id])
+
+  @@id([ubicacionId, itemId])
+}
+
+// 6. Jornadas de Inspección
+model JornadasInspeccion {
+  id                 Int            @id @default(autoincrement())
+  usuarioId          Int
+  ubicacionId        Int
+  fecha              DateTime       @db.Date
+  horaInicio         DateTime?
+  horaFin            DateTime?
+  estado             String         // ej. "pendiente", "en_progreso", "finalizado"
+  observacionGeneral String?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  // Relaciones
+  usuario            Usuarios       @relation(fields: [usuarioId], references: [id])
+  ubicacion          Ubicaciones    @relation(fields: [ubicacionId], references: [id])
+  inspecciones       Inspecciones[]
+}
+
+// 7. Inspecciones individuales por cañón
+model Inspecciones {
+  id         Int                   @id @default(autoincrement())
+  jornadaId  Int
+  canonId    Int
+  horaInicio DateTime?
+  horaFin    DateTime?
+  observacion String?
+  createdAt  DateTime              @default(now())
+  updatedAt  DateTime              @updatedAt
+
+  // Relaciones
+  jornada    JornadasInspeccion    @relation(fields: [jornadaId], references: [id])
+  canon      Canones               @relation(fields: [canonId], references: [id])
+  respuestas RespuestasChecklist[]
+}
+
+// 8. Respuestas del Checklist de la Inspección
+model RespuestasChecklist {
+  id           Int            @id @default(autoincrement())
+  inspeccionId Int
+  itemId       Int
+  estado       String         // ej. "bueno", "malo", "no_aplica", "observacion"
+  observacion  String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  // Relaciones
+  inspeccion   Inspecciones   @relation(fields: [inspeccionId], references: [id])
+  item         ChecklistItems @relation(fields: [itemId], references: [id])
+}
+
+// 9. Configuración de Alertas por Cañón
+model AlertasConfig {
+  id         Int            @id @default(autoincrement())
+  canonId    Int
+  itemId     Int
+  valorFalla String         // ej. "SI", "NO", "MALO", "DEFECTUOSO"
+  critico    Boolean        @default(false)
+  activo     Boolean        @default(true)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  // Relaciones
+  canon      Canones        @relation(fields: [canonId], references: [id], onDelete: Cascade)
+  item       ChecklistItems @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([canonId, itemId])
+}
+
+model ColumnMapping {
+  id        Int      @id @default(autoincrement())
+  itemId    Int      @unique
+  column    String   // Excel column letter (e.g., "C")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relaciones
+  item      ChecklistItems @relation(name: "ColumnMappingToItem", fields: [itemId], references: [id])
+}
+
+// 10. Enumeración para el estado de la lista de verificación
+enum Estado {
+  OK
+  FALLA
+  NA
+}
+
+// 11. Modelo de hoja de vida del cañon
+model HojaVidaCanon {
+  id               Int      @id @default(autoincrement())
+  canonId          Int      @unique
+  planta           String?
+  fecha            DateTime?
+  hrsOperacion     Int?
+  inspector        String?
+  codigoCanon      String   @unique
+  modelo           String?
+  ubicacion        String?
+  turno            String?
+  presionSET       Float?
+  presionREAL      Float?
+  tiempoLlenado    Int?
+  temperaturaAmb   Float?
+
+  // Elementos de la lista de verificación con estado y observación
+  a1Estado         Estado?
+  a1Observacion    String?
+  a2Estado         Estado?
+  a2Observacion    String?
+  a3Estado         Estado?
+  a3Observacion    String?
+  a4Estado         Estado?
+  a4Observacion    String?
+  a5Estado         Estado?
+  a5Observacion    String?
+  a6Estado         Estado?
+  a6Observacion    String?
+  b1Estado         Estado?
+  b1Observacion    String?
+  b2Estado         Estado?
+  b2Observacion    String?
+  b3Estado         Estado?
+  b3Observacion    String?
+  b4Estado         Estado?
+  b4Observacion    String?
+  b5Estado         Estado?
+  b5Observacion    String?
+  b6Estado         Estado?
+  b6Observacion    String?
+  c1Estado         Estado?
+  c1Observacion    String?
+  c2Estado         Estado?
+  c2Observacion    String?
+  c3Estado         Estado?
+  c3Observacion    String?
+  c4Estado         Estado?
+  c4Observacion    String?
+  c5Estado         Estado?
+  c5Observacion    String?
+  c6Estado         Estado?
+  c6Observacion    String?
+  c7Estado         Estado?
+  c7Observacion    String?
+  c8Estado         Estado?
+  c8Observacion    String?
+  d1Estado         Estado?
+  d1Observacion    String?
+  d2Estado         Estado?
+  d2Observacion    String?
+  d3Estado         Estado?
+  d3Observacion    String?
+
+  // Resumen de campos booleanos
+  disparoDebil              Boolean?
+  presionFueraRango         Boolean?
+  fugasNeumaticas           Boolean?
+  tiempoLlenadoExcesivo     Boolean?
+  solenoideSinRespuesta     Boolean?
+  tornillosSueltos          Boolean?
+  manometroDañado           Boolean?
+  silenciadorDañado         Boolean?
+
+  // Notas adicionales
+  observaciones    String?
+  tecnico          String?
+  firma            String?
+  hora             DateTime?
+
+  // Relaciones
+  canon            Canones  @relation(fields: [canonId], references: [id], onDelete: Cascade)
+}
+
+// 12. Catálogo de Piezas (según el modelo de cañón)
+model Piezas {
+  id            Int      @id @default(autoincrement())
+  modeloId      Int
+  nombre        String   // ej. "RESORTE DE VÁLVULA DE ESCAPE"
+  codigoParte   String   // ej. "2CAR-MO-VED-A"
+  itemNumero    Int?     // número del ítem en el despiece (1,2,3...)
+  duracionDias  Int?     // vida útil estimada, la ingresas tú manualmente
+  activo        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  modelo        Modelos                @relation(fields: [modeloId], references: [id])
+  instalaciones CanonPiezaInstalada[]
+  detalles      MantenimientoDetalle[]
+  itemMappings  ChecklistItemPieza[]
+}
+
+// 13. Pieza instalada en un cañón específico (estado actual)
+model CanonPiezaInstalada {
+  id                 Int       @id @default(autoincrement())
+  canonId            Int
+  piezaId            Int
+  fechaInstalacion   DateTime  @default(now())
+  duracionDiasOverride Int?    // opcional, por si esa pieza en ESE cañón dura distinto (ej. ubicación más agresiva)
+  activa             Boolean   @default(true) // false = ya fue reemplazada
+  createdAt          DateTime  @default(now())
+
+  canon              Canones   @relation(fields: [canonId], references: [id], onDelete: Cascade)
+  pieza              Piezas    @relation(fields: [piezaId], references: [id], onDelete: Cascade)
+}
+
+// 14. Mantenimientos (cabecera)
+model Mantenimientos {
+  id                  Int      @id @default(autoincrement())
+  canonId             Int
+  usuarioId           Int
+  fecha               DateTime @default(now())
+  tipo                String
+  observacionGeneral  String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  canon               Canones                @relation(fields: [canonId], references: [id], onDelete: Cascade)
+  usuario             Usuarios               @relation(fields: [usuarioId], references: [id])
+  detalles            MantenimientoDetalle[]
+}
+
+// 15. Detalle: qué pieza se intervino y qué se le hizo
+model MantenimientoDetalle {
+  id              Int      @id @default(autoincrement())
+  mantenimientoId Int
+  piezaId         Int
+  accion          String   // "cambio", "reparacion", "limpieza", "ajuste", "revision"
+  observacion     String?
+  createdAt       DateTime @default(now())
+
+  mantenimiento   Mantenimientos @relation(fields: [mantenimientoId], references: [id], onDelete: Cascade)
+  pieza           Piezas         @relation(fields: [piezaId], references: [id], onDelete: Cascade)
+}
+
+// 16. Mapeo Manual de Checklist a Pieza del Catálogo
+model ChecklistItemPieza {
+  itemId    Int
+  piezaId   Int
+  createdAt DateTime @default(now())
+
+  item      ChecklistItems @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  pieza     Piezas         @relation(fields: [piezaId], references: [id], onDelete: Cascade)
+
+  @@id([itemId, piezaId])
+}
+
+// 17. Coordenadas y Polígonos de Despiece en la Nube
+model DespieceCoordenadas {
+  id         String   @id // Formato: "canonId_vIndex" ej. "destroyer_v0"
+  canonId    String
+  vistaIndex Int      @default(0)
+  piezasJson String   @db.Text
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+

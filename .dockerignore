@@ -1,0 +1,12 @@
+node_modules
+.next
+.git
+
+npm-debug.log
+
+.env.local
+.env.development
+.env.test
+
+README.md
+.github

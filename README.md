@@ -1,0 +1,467 @@
+# SIGIC — Deploy con Docker + GHCR
+
+> [!IMPORTANT]
+> **Seguridad y Configuración de la VPS:**
+> Para consultar la guía de seguridad, configuración de Nginx, cortafuegos y certificados SSL de Cloudflare en la VPS, lee el documento de [Seguridad VPS](SEGURIDAD-VPS.md).
+
+## Estructura
+
+- `Dockerfile` — multi-stage build (deps → builder → runner)
+- `docker-compose.yml` (local) — build local + servicio `migrate`
+- `docker-compose.vps.yml` (producción) — usa imagen de GHCR, sin build
+- Imagen final (`runner`): ~292 MB (+ cliente de Postgres para backups)
+
+---
+
+## Dockerfile
+
+```dockerfile
+# ---------- Etapa 1: dependencias ----------
+FROM node:22-alpine AS deps
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+
+# ---------- Etapa 2: build (tiene node_modules completo, incluido prisma CLI) ----------
+FROM node:22-alpine AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+RUN npx prisma generate
+RUN npm run build
+
+# ---------- Etapa 3: runtime (liviana) ----------
+FROM node:22-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+
+# Cliente de Postgres, necesario para pg_dump / pg_restore (módulo de backups)
+RUN apk add --no-cache postgresql17-client
+
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
+
+EXPOSE 3000
+CMD ["node", "server.js"]
+```
+
+`next.config.ts` requiere:
+
+```ts
+const nextConfig: NextConfig = {
+  output: "standalone",
+};
+```
+
+---
+
+## docker-compose.yml (LOCAL — con build)
+
+```yaml
+name: SIGIC
+services:
+  postgres:
+    image: postgres:17
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER} -d ${PG_DATABASE}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    container_name: postgres-db-SIGIC
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_USER: ${PG_USER}
+      POSTGRES_PASSWORD: ${PG_PASSWORD}
+      POSTGRES_DB: ${PG_DATABASE}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  migrate:
+    build:
+      context: .
+      target: builder
+    container_name: prisma-migrate-SIGIC
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: sh -c "npx prisma migrate deploy && npx prisma db seed"
+    restart: "no"
+
+  nextjs:
+    build:
+      context: .
+      target: runner
+    container_name: next-app-SIGIC
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    env_file:
+      - .env
+    ports:
+      - "3000:3000"
+    command: ["node", "server.js"]
+    volumes:
+      - uploads_data:/app/uploads
+
+volumes:
+  postgres_data:
+  uploads_data:
+
+```
+
+---
+
+## docker-compose.yml (VPS / PRODUCCIÓN — sin build)
+
+> **Nota:** En producción no hay servicio `migrate`, por lo que el seed no se ejecuta automáticamente. Para ejecutar el seed en VPS, corre manualmente:
+>
+> ```bash
+> docker compose run --rm migrate sh -c "npx prisma migrate deploy && npx prisma db seed"
+> ```
+>
+> O agrega un servicio `migrate` similar al de `docker-compose.yml` local.
+
+```yaml
+name: SIGIC
+services:
+  postgres:
+    image: postgres:17
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER} -d ${PG_DATABASE}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    container_name: postgres-db-SIGIC
+    restart: unless-stopped
+    env_file: [.env]
+    environment:
+      POSTGRES_USER: ${PG_USER}
+      POSTGRES_PASSWORD: ${PG_PASSWORD}
+      POSTGRES_DB: ${PG_DATABASE}
+    ports:
+      - "127.0.0.1:5432:5432" # Segura, solo accesible desde dentro de la VPS
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  nextjs:
+    image: ghcr.io/sergioescalonab/sigic:latest
+    container_name: next-app-SIGIC
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: [.env]
+    ports: ["3000:3000"]
+    command: ["node", "server.js"]
+    volumes:
+      - uploads_data:/app/uploads
+
+volumes:
+  postgres_data:
+  uploads_data:
+```
+
+---
+
+## .env (ejemplo)
+
+```
+PG_HOST=postgres
+PG_PORT=5432
+PG_USER=tu_usuario
+PG_PASSWORD=tu_password
+PG_DATABASE=tu_basededatos
+DATABASE_URL=postgresql://tu_usuario:tu_password@postgres:5432/tu_basededatos
+JWT_SECRET=tu_secreto
+```
+
+> **`PG_HOST` es el único valor que cambia entre entornos:**
+>
+> - `npm run dev` en tu PC (Postgres corriendo en Docker aparte, expuesto en `5432:5432`) → `PG_HOST=localhost`
+> - Todo corriendo dentro de Docker Compose (local o VPS) → `PG_HOST=postgres` (nombre del servicio en la red interna)
+
+## .dockerignore
+
+```
+node_modules
+.next
+.git
+npm-debug.log
+.env.local
+.env.development
+.env.test
+README.md
+.github
+```
+
+---
+
+## Build local + push a GHCR (desde VS Code / PowerShell)
+
+```powershell
+# Login (una sola vez, o cuando expire el token)
+docker login ghcr.io -u sergioescalonab
+# Password: pegar Personal Access Token (permisos write:packages, read:packages)
+
+# Build (solo etapa runner, liviana)
+docker build -t ghcr.io/sergioescalonab/sigic:latest --target runner .
+
+# Push
+docker push ghcr.io/sergioescalonab/sigic:latest
+```
+
+**Nota:** el path de la imagen debe ir en minúsculas (`sergioescalonab`), aunque el usuario real de GitHub tenga mayúsculas.
+
+---
+
+## Cómo enviar un cambio nuevo (flujo de actualización)
+
+```powershell
+# 1. Rebuild
+docker build -t ghcr.io/sergioescalonab/sigic:latest --target runner .
+
+# 2. Push
+docker push ghcr.io/sergioescalonab/sigic:latest
+```
+
+Si hubo cambios de schema (Prisma), genera la migración local primero:
+
+```powershell
+npx prisma migrate dev --name descripcion_del_cambio
+```
+
+---
+
+## Rebuild local — regla importante
+
+- **`docker compose up`** (sin `--build`) → reutiliza las imágenes ya construidas tal cual estaban. Los cambios en el `Dockerfile` o en el código fuente **no se aplican**.
+- **`docker compose up -d --build`** → reconstruye las imágenes antes de levantar. Úsalo siempre que modifiques Dockerfile, código, o dependencias.
+
+```bash
+docker compose up -d --build
+```
+
+El volumen de Postgres (`postgres_data`) nunca se toca con ninguna de las dos variantes — solo se pierde con `docker compose down -v`.
+
+---
+
+## Cómo actualizar el VPS con el cambio
+
+```bash
+cd ~/sigic
+docker compose pull
+docker compose up -d
+```
+
+Esto baja la imagen nueva y recrea solo `next-app`. **Postgres y su volumen no se tocan** — los datos existentes del cliente quedan intactos.
+
+## Actualizar VPS (cambios en schema.prisma)
+
+### Paso 1: En la VPS — Descargar la nueva versión
+
+```bash
+cd ~/sigic
+docker compose pull
+docker compose up -d
+```
+
+### Paso 2: Aplicar la migración en la base de datos 
+
+> **Nota:** Aquí **NO** ejecutamos el `seed.ts` (solo `prisma migrate deploy`), garantizando que los datos reales cargados por los clientes no se sobrescriban.
+
+`prisma migrate deploy` es idempotente: si no hay migraciones pendientes, no hace nada.
+
+### Si hubo migraciones nuevas
+
+#### Opción A: Túnel SSH (recomendada si no tienes el proyecto en la VPS)
+
+**Terminal 1 — PC Local (mantener abierta):**
+
+```powershell
+ssh -L 5433:127.0.0.1:5432 root@IP_DEL_VPS
+```
+
+> _Ingresa tu contraseña y deja esta ventana abierta_.
+
+**Terminal 2 — PC Local (raíz del proyecto):**
+
+```powershell
+# 1. Apuntar la conexión al túnel local
+$env:DATABASE_URL="postgresql://USUARIO:CLAVE@localhost:5433/BASE"
+
+# 2. Aplicar las migraciones pendientes
+npx prisma migrate deploy
+
+# 3. Correr el seed (solo si es la primera vez NO VOLVER A EJECUTAR)
+npx prisma db seed
+```
+
+`prisma migrate deploy` es idempotente: si no hay migraciones pendientes, no hace nada.
+
+---
+
+## Setup de un VPS nuevo (desde cero)
+
+### 1. Verificar recursos
+
+```bash
+df -h      # disco
+free -h    # RAM
+cat /etc/os-release   # distro
+```
+
+### 2. Crear swap (recomendado si RAM ≤ 1-2 GB)
+
+```bash
+sudo fallocate -l 1G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+```
+
+### 3. Instalar Docker (Ubuntu 24.04 LTS)
+
+```bash
+# Limpiar instalaciones previas o repositorios antiguos/conflictivos
+sudo apt-get remove -y docker docker-engine docker.io containerd runc 2>/dev/null
+sudo rm -f /etc/apt/sources.list.d/docker.list /etc/apt/sources.list.d/docker.sources /etc/apt/keyrings/docker.asc
+
+# Dependencias previas
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl
+
+# Clave GPG oficial de Docker
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+# Configurar repositorio con formato moderno deb822 (estándar oficial para Ubuntu 24.04 Noble)
+sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+
+# Actualizar e instalar Docker Engine y Compose Plugin oficial
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+
+# Verificar instalación
+docker --version
+docker compose version
+sudo docker run hello-world
+```
+
+Si no usas `root`, agrega tu usuario al grupo docker:
+
+```bash
+sudo usermod -aG docker $USER
+# cerrar sesión SSH y volver a entrar
+```
+
+### 4. Preparar proyecto
+
+```bash
+mkdir ~/sigic && cd ~/sigic
+nano docker-compose.yml   # versión VPS (sin build)
+nano .env                 # PG_HOST=postgres + variables reales del cliente
+```
+
+### 5. Login a GHCR y levantar
+
+```bash
+docker login ghcr.io -u sergioescalonab
+# Password: Personal Access Token
+
+docker compose up -d
+```
+
+### 6. Migrar + seed inicial
+Dado que la base de datos se crea vacia, debemos cargar las migraciones y el seed.ts
+
+#### Opción A: Túnel SSH (recomendada si no tienes el proyecto en la VPS)
+
+**Terminal 1 — PC Local (mantener abierta):**
+
+```powershell
+ssh -L 5433:127.0.0.1:5432 root@IP_DEL_VPS
+```
+
+> _Ingresa tu contraseña y deja esta ventana abierta_.
+
+**Terminal 2 — PC Local (raíz del proyecto):**
+
+```powershell
+# 1. Apuntar la conexión al túnel local
+$env:DATABASE_URL="postgresql://USUARIO:CLAVE@localhost:5433/BASE"
+
+# 2. Aplicar las migraciones pendientes
+npx prisma migrate deploy
+
+# 3. Correr el seed (solo si es la primera vez NO VOLVER A EJECUTAR)
+npx prisma db seed
+```
+
+### Comandos Docker de uso frecuente
+
+```bash
+docker compose up -d              # levantar
+docker compose up -d --build      # levantar reconstruyendo imágenes (tras cambios de código/Dockerfile)
+docker compose logs -f            # logs en tiempo real
+docker exec -it postgres-db psql -U sergio -d checkdiario   # acceso directo a la BD
+docker compose down               # Detiene y elimina los contenedores pero no los datos
+docker compose down -v            # Borra contenedores Y volumen (solo reset local)
+```
+
+### Verificar cliente de Postgres dentro del contenedor (Access a postgres)
+
+```bash
+# 1. Crear el respaldo dentro del contenedor
+docker exec postgres-db pg_dump -U sergio -Fc -d checkdiario -f /tmp/checkdiario.backup
+
+# 2. Copiar el respaldo del contenedor a tu PC
+docker cp postgres-db:/tmp/checkdiario.backup "C:\Users\Sergio Luis\Desktop\backup\checkdiario.backup"
+
+# 3. Copiar un respaldo desde tu PC al contenedor (para restaurar)
+docker cp "C:\Users\Sergio Luis\Desktop\backup\checkdiario.backup" postgres-db:/tmp/checkdiario.backup
+
+# 4. Restaurar desde el respaldo
+docker exec postgres-db pg_restore -U sergio -d checkdiario --clean --if-exists /tmp/checkdiario.backup
+```
+
+---
+
+## Monitoreo de recursos
+
+```bash
+docker stats --no-stream     # RAM/CPU por contenedor
+free -h                      # RAM y swap del sistema
+df -h                        # disco del sistema
+docker system df             # espacio usado por Docker
+curl -I http://localhost:3000   # verificar que la app responde
+docker compose ps             # contenedores corriendo
+docker container prune        # limpiar contenedores detenidos (no borra datos)
+docker logs next-app          # Muestra los logs de next
+docker logs postgres-db       # Muestra los logs de postgres
+```
+
+---
+
+## Notas clave
+
+- Actualizar la imagen de `next-app` **nunca borra la base de datos** — el volumen `postgres_data` es independiente y persiste entre despliegues.
+- Solo se pierden datos si corres `docker compose down -v` explícitamente, o escribes una migración/seed que borra tablas/columnas (verificar que el seed use `upsert` o chequeo de existencia, no `deleteMany` + recreate).
+- La misma imagen sirve para todos los clientes — lo único que cambia por cliente es el `.env`.
+- Con recursos ajustados (1 GB RAM / 10 GB disco), **nunca construir la imagen en el VPS** — siempre build local y `pull` en el servidor.
+- Cambios en Dockerfile o código requieren `--build` para reflejarse; sin esa bandera, Docker reutiliza la imagen vieja silenciosamente.

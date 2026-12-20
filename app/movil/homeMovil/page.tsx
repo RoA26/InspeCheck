@@ -1,0 +1,189 @@
+"use client";
+
+import { useAuthStore } from "@/store/authStore";
+import { useRouter } from "next/navigation";
+import { LogOut, User, ClipboardList, FileText, ChevronRight, Calendar, Wrench, History } from "lucide-react";
+import { useEffect, useState } from "react";
+
+export default function HomeMovilPage() {
+  const router = useRouter();
+  const user = useAuthStore((state) => state.user);
+  const role = useAuthStore((state) => state.role);
+  const logout = useAuthStore((state) => state.logout);
+  const authId = useAuthStore((state) => state.id);
+  const [activeJornada, setActiveJornada] = useState<any>(null);
+  const [cargando, setCargando] = useState(true);
+
+  useEffect(() => {
+    if (!authId) {
+      router.push("/login");
+      return;
+    }
+
+    const checkActiveJornada = async () => {
+      try {
+        const res = await fetch(`/api/jornadas?active=true&usuarioId=${authId}`);
+        if (res.ok) {
+          const data = await res.json();
+          setActiveJornada(data || null);
+        }
+      } catch (error) {
+        console.error("Error fetching active jornada:", error);
+      } finally {
+        setCargando(false);
+      }
+    };
+    void checkActiveJornada();
+  }, [authId, router]);
+
+  const handleLogout = async () => {
+    try {
+      const res = await fetch("/api/auth/logout", {
+        method: "POST",
+      });
+      if (res.ok) {
+        logout();
+        router.push("/login");
+        router.refresh();
+      }
+    } catch (error) {
+      console.error("Error al intentar cerrar sesión:", error);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col text-slate-800">
+      {/* Header móvil - Compacto */}
+      <header className="sticky top-0 z-30 bg-white border-b border-slate-100 px-4 py-2.5 flex items-center justify-between shadow-xs">
+        <div className="flex items-center gap-2">
+          <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-600 flex items-center justify-center text-white border border-blue-200 shadow-xs shrink-0">
+            <User size={18} />
+          </div>
+          <div className="flex flex-col min-w-0">
+            <span className="text-base font-extrabold text-slate-900 leading-tight truncate max-w-[150px]">
+              {user || "Usuario"}
+            </span>
+            <span className="text-xs text-slate-400 font-bold uppercase tracking-wider leading-none">
+              {role || "Operador"}
+            </span>
+          </div>
+        </div>
+
+        <button
+          onClick={handleLogout}
+          className="flex items-center gap-1 px-2.5 py-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all border border-transparent text-sm font-bold"
+        >
+          <LogOut size={16} />
+          <span>Salir</span>
+        </button>
+      </header>
+
+      {/* Contenido Principal */}
+      <main className="flex-1 p-4 space-y-4 max-w-md mx-auto w-full">
+        {/* Widget de Bienvenida/Estado */}
+        <div className="bg-white p-4.5 rounded-xl border border-slate-100 shadow-xs space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-base font-semibold text-slate-450">
+              <Calendar size={15} />
+              <span>{new Date().toLocaleDateString("es-ES", { weekday: 'long', day: 'numeric', month: 'short' })}</span>
+            </div>
+            <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider border ${
+              activeJornada 
+                ? "bg-amber-50 border-amber-200 text-amber-700 animate-pulse" 
+                : "bg-green-50 border-green-200 text-green-700"
+            }`}>
+              {activeJornada ? "Inspección en Curso" : "Disponible"}
+            </span>
+          </div>
+
+          <div className="space-y-1">
+            <h2 className="text-2xl font-black text-slate-900 leading-tight">
+              ¡Hola, {user || "bienvenido"}!
+            </h2>
+            <p className="text-base text-slate-500 leading-relaxed">
+              {activeJornada 
+                ? `Tienes una jornada activa en la ubicación: ${activeJornada.ubicacion?.nombre}` 
+                : "No tienes inspecciones activas en este momento."}
+            </p>
+          </div>
+        </div>
+
+        {/* Acciones principales - Botones compactos y elegantes */}
+        <div className="grid grid-cols-1 gap-3">
+          {(role === "admin" || role === "usuario") && (
+            <button
+              onClick={() => router.push("/movil/inspeccionMovil")}
+              className="w-full text-left bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white p-4.5 rounded-xl shadow-xs transition-all flex items-center justify-between group"
+            >
+              <div className="flex items-center gap-3.5">
+                <span className="p-2 bg-white/10 rounded-lg inline-block backdrop-blur-md">
+                  <ClipboardList size={20} className="text-white" />
+                </span>
+                <div className="space-y-0.5">
+                  <h3 className="text-lg font-extrabold tracking-tight">
+                    {activeJornada ? "Continuar Inspección" : "Nueva Inspección"}
+                  </h3>
+                  <p className="text-sm text-blue-100 max-w-[200px] truncate">
+                    {activeJornada ? activeJornada.ubicacion?.nombre : "Registrar estado de cañones"}
+                  </p>
+                </div>
+              </div>
+              <ChevronRight size={20} className="text-white/80 group-hover:translate-x-0.5 transition-transform" />
+            </button>
+          )}
+
+          {/* Card: Registrar Mantenimiento */}
+          <button
+            onClick={() => router.push("/movil/mantenimientoMovil")}
+            className="w-full text-left bg-white border border-slate-100 hover:bg-slate-50 p-4.5 rounded-xl shadow-xs transition-all flex items-center justify-between group"
+          >
+            <div className="flex items-center gap-3.5">
+              <span className="p-2 bg-blue-50 rounded-lg inline-block border border-blue-100">
+                <Wrench size={20} className="text-blue-600" />
+              </span>
+              <div className="space-y-0.5">
+                <h3 className="text-lg font-extrabold text-slate-800 tracking-tight">Registrar Mantenimiento</h3>
+                <p className="text-sm text-slate-400">Intervenciones y salud de cañones</p>
+              </div>
+            </div>
+            <ChevronRight size={20} className="text-slate-400 group-hover:translate-x-0.5 transition-transform" />
+          </button>
+
+          {/* Card: Historial de Inspecciones */}
+          <button
+            onClick={() => router.push("/movil/reportesMovil")}
+            className="w-full text-left bg-white border border-slate-100 hover:bg-slate-50 p-4.5 rounded-xl shadow-xs transition-all flex items-center justify-between group"
+          >
+            <div className="flex items-center gap-3.5">
+              <span className="p-2 bg-blue-50 rounded-lg inline-block border border-blue-100">
+                <FileText size={20} className="text-blue-600" />
+              </span>
+              <div className="space-y-0.5">
+                <h3 className="text-lg font-extrabold text-slate-800 tracking-tight">Historial de Inspecciones</h3>
+                <p className="text-sm text-slate-400">Consultar jornadas anteriores</p>
+              </div>
+            </div>
+            <ChevronRight size={20} className="text-slate-400 group-hover:translate-x-0.5 transition-transform" />
+          </button>
+
+          {/* Card: Historial de Mantenimientos */}
+          <button
+            onClick={() => router.push("/movil/historialMantenimientoMovil")}
+            className="w-full text-left bg-white border border-slate-100 hover:bg-slate-50 p-4.5 rounded-xl shadow-xs transition-all flex items-center justify-between group"
+          >
+            <div className="flex items-center gap-3.5">
+              <span className="p-2 bg-blue-50 rounded-lg inline-block border border-blue-100">
+                <History size={20} className="text-blue-600" />
+              </span>
+              <div className="space-y-0.5">
+                <h3 className="text-lg font-extrabold text-slate-800 tracking-tight">Historial de Mantenimientos</h3>
+                <p className="text-sm text-slate-400">Intervenciones y piezas registradas</p>
+              </div>
+            </div>
+            <ChevronRight size={20} className="text-slate-400 group-hover:translate-x-0.5 transition-transform" />
+          </button>
+        </div>
+      </main>
+    </div>
+  );
+}
