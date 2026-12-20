@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { userInfo } from "node:os";
+import { BRAND } from "@/lib/brand";
 
 // Interface para las propiedades del item de la barra lateral
 interface SidebarItemProps {
@@ -80,7 +81,7 @@ export const Sidebar = ({ isCollapsed, toggleSidebar }: SidebarProps) => {
               </div>
               {!isCollapsed && (
                 <span className="text-xl font-bold text-white tracking-tight">
-                  SIGIC
+                  {BRAND.nombre}
                 </span>
               )}
             </Link>

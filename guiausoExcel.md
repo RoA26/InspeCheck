@@ -1,4 +1,4 @@
-# 📊 Guía Completa de Exportación a Excel en el Proyecto (SIGIC)
+# 📊 Guía Completa de Exportación a Excel en el Proyecto (InspeCheck)
 
 Esta guía documenta la arquitectura, librerías, dependencias, flujo técnico y el paso a paso necesario para implementar y exportar reportes en formato Excel (`.xlsx`) en la aplicación.
 
@@ -25,7 +25,7 @@ Para la manipulación y generación de archivos Excel se utiliza:
 
 * **Librería Principal:** [`exceljs`](https://github.com/exceljs/exceljs) (`^4.4.0`)
   * Permite leer, manipular estilos, fusionar celdas, clonar hojas, configurar impresión y escribir buffers binarios en formato XLSX.
-* **ORM:** [`@prisma/client`](file:///c:/Users/Sergio%20Luis/Desktop/Armandito/my-app/prisma/schema.prisma) para consultar la base de datos PostgreSQL.
+* **ORM:** [`@prisma/client`](prisma/schema.prisma) para consultar la base de datos PostgreSQL.
 * **Framework:** Next.js 16+ (App Router con Route Handlers / API Routes).
 * **Módulos Nativos de Node.js:** `fs` y `path` para ubicar y validar la existencia de las plantillas en el servidor.
 
@@ -36,7 +36,7 @@ Para la manipulación y generación de archivos Excel se utiliza:
 En lugar de construir el diseño del Excel desde cero mediante código (lo cual es tedioso y difícil de mantener para formatos corporativos o membretados oficiales), el proyecto utiliza un **enfoque basado en plantillas fijas (`.xlsx`)**:
 
 1. Se diseña la plantilla en Microsoft Excel con el membrete, logos, bordes, tipografías y anchos de columna oficiales.
-2. La plantilla se guarda en la carpeta [`/templates`](file:///c:/Users/Sergio%20Luis/Desktop/Armandito/my-app/templates).
+2. La plantilla se guarda en la carpeta [`/templates`](templates).
 3. El backend lee la plantilla en memoria mediante `ExcelJS.Workbook.readFile()`.
 4. Se inyectan los valores en las celdas correspondientes (por coordenadas como `C3`, `A6`, `row.getCell('A')`, etc.).
 5. Se aplica la lógica de paginación o color condicional según los datos.

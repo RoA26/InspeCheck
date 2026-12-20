@@ -40,7 +40,7 @@ async function main() {
 
     // Llenar metadatos
     baseSheet.getCell("C3").value = "Planta";
-    baseSheet.getCell("K3").value = "SIGIC";
+    baseSheet.getCell("K3").value = "InspeCheck";
     baseSheet.getCell("R3").value = "24/07/2026";
     baseSheet.getCell("W3").value = "DIARIO";
     baseSheet.getCell("AC3").value = "ADMIN";

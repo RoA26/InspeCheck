@@ -1,10 +1,11 @@
 import type { MetadataRoute } from "next";
+import { BRAND } from "@/lib/brand";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "InspeCheck",
-    short_name: "InspeCheck",
-    description: "Sistema de inspección y gestión de equipos",
+    name: BRAND.nombre,
+    short_name: BRAND.nombre,
+    description: BRAND.descripcion,
     start_url: "/",
     scope: "/",
     display: "standalone",

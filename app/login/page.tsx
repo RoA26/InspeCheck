@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
+import { BRAND } from "@/lib/brand";
 
 export default function LoginPage() {
   //Los datos para zustand
@@ -71,9 +72,9 @@ export default function LoginPage() {
               className="w-22 h-22 mx-auto"
             />
           </div>
-          <h2 className="text-2xl font-bold text-gray-800">SIGIC</h2>
+          <h2 className="text-2xl font-bold text-gray-800">{BRAND.nombre}</h2>
           <p className="text-xs text-gray-400 mt-1.5 md:hidden">
-            Sistema Integral de Gestión de Cañones
+            {BRAND.descripcion}
           </p>
         </div>
 
