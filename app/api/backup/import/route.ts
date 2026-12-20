@@ -1,37 +1,41 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { normalizarBackup } from "@/lib/backup";
 
 // Función para manejar la solicitud POST de importación de backup
 export async function POST(request: Request) {
   try {
-    const data = await request.json();
+    const recibido = await request.json();
 
-    // Validar estructura básica
-    if (!data.usuarios || !data.ubicaciones || !data.canones) {
+    // Validar estructura básica (acepta respaldos anteriores, con "canones")
+    if (!recibido.usuarios || !recibido.ubicaciones || !(recibido.equipos || recibido.canones)) {
       return NextResponse.json(
         { message: "Formato de backup inválido" },
         { status: 400 },
       );
     }
+    const data = normalizarBackup(recibido);
 
     // Iniciar una transacción para asegurar que todas las operaciones se realicen correctamente (si una falla, se revierte todo)
     await prisma.$transaction(async (tx) => {
       // 1. Eliminar todo en orden inverso de claves foráneas
-      await (tx as any).despieceCoordenadas.deleteMany();
+      await tx.despieceCoordenadas.deleteMany();
       await tx.checklistItemPieza.deleteMany();
       await tx.mantenimientoDetalle.deleteMany();
       await tx.mantenimientos.deleteMany();
-      await tx.canonPiezaInstalada.deleteMany();
+      await tx.equipoPiezaInstalada.deleteMany();
       await tx.piezas.deleteMany();
       await tx.alertasConfig.deleteMany();
       await tx.respuestasChecklist.deleteMany();
       await tx.inspecciones.deleteMany();
+      await tx.hojaVidaEquipo.deleteMany();
       await tx.jornadasInspeccion.deleteMany();
       await tx.ubicacionChecklist.deleteMany();
-      await tx.canones.deleteMany();
+      await tx.equipo.deleteMany();
       await tx.columnMapping.deleteMany();
       await tx.checklistItems.deleteMany();
       await tx.modelos.deleteMany();
+      await tx.tipoEquipo.deleteMany();
       await tx.ubicaciones.deleteMany();
       await tx.usuarios.deleteMany();
 
@@ -42,6 +46,9 @@ export async function POST(request: Request) {
       if (data.ubicaciones && data.ubicaciones.length > 0) {
         await tx.ubicaciones.createMany({ data: data.ubicaciones });
       }
+      if (data.tiposEquipo.length > 0) {
+        await tx.tipoEquipo.createMany({ data: data.tiposEquipo });
+      }
       if (data.modelos && data.modelos.length > 0) {
         await tx.modelos.createMany({ data: data.modelos });
       }
@@ -51,8 +58,11 @@ export async function POST(request: Request) {
       if (data.columnMapping && data.columnMapping.length > 0) {
         await tx.columnMapping.createMany({ data: data.columnMapping });
       }
-      if (data.canones && data.canones.length > 0) {
-        await tx.canones.createMany({ data: data.canones });
+      if (data.equipos && data.equipos.length > 0) {
+        await tx.equipo.createMany({ data: data.equipos });
+      }
+      if (data.hojaVidaEquipo.length > 0) {
+        await tx.hojaVidaEquipo.createMany({ data: data.hojaVidaEquipo });
       }
       if (data.alertasConfig && data.alertasConfig.length > 0) {
         await tx.alertasConfig.createMany({ data: data.alertasConfig });
@@ -96,13 +106,13 @@ export async function POST(request: Request) {
         }));
         await tx.piezas.createMany({ data: mappedPiezas });
       }
-      if (data.canonPiezaInstalada && data.canonPiezaInstalada.length > 0) {
-        const mappedInstaladas = data.canonPiezaInstalada.map((c: any) => ({
+      if (data.equipoPiezaInstalada && data.equipoPiezaInstalada.length > 0) {
+        const mappedInstaladas = data.equipoPiezaInstalada.map((c: any) => ({
           ...c,
           fechaInstalacion: new Date(c.fechaInstalacion),
           createdAt: c.createdAt ? new Date(c.createdAt) : new Date(),
         }));
-        await tx.canonPiezaInstalada.createMany({ data: mappedInstaladas });
+        await tx.equipoPiezaInstalada.createMany({ data: mappedInstaladas });
       }
       if (data.mantenimientos && data.mantenimientos.length > 0) {
         const mappedMants = data.mantenimientos.map((m: any) => ({
@@ -133,23 +143,25 @@ export async function POST(request: Request) {
           createdAt: d.createdAt ? new Date(d.createdAt) : new Date(),
           updatedAt: d.updatedAt ? new Date(d.updatedAt) : new Date(),
         }));
-        await (tx as any).despieceCoordenadas.createMany({ data: mappedDespiece });
+        await tx.despieceCoordenadas.createMany({ data: mappedDespiece });
       }
 
       // 3. Resetear las secuencias de auto-incremento (SERIAL) de Postgres
       const tablesToReset = [
         "Usuarios",
         "Ubicaciones",
+        "TipoEquipo",
         "Modelos",
         "ChecklistItems",
         "ColumnMapping",
-        "Canones",
+        "Equipo",
+        "HojaVidaEquipo",
         "AlertasConfig",
         "JornadasInspeccion",
         "Inspecciones",
         "RespuestasChecklist",
         "Piezas",
-        "CanonPiezaInstalada",
+        "EquipoPiezaInstalada",
         "Mantenimientos",
         "MantenimientoDetalle",
       ];

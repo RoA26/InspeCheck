@@ -1,15 +1,16 @@
 import prisma from "@/lib/prisma";
+import { equipoIdDeQuery } from "@/lib/params";
 
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
-    const canonId = url.searchParams.get("canonId");
+    const equipoId = equipoIdDeQuery(url.searchParams);
     const fechaInicio = url.searchParams.get("fechaInicio");
     const fechaFin = url.searchParams.get("fechaFin");
 
     const where: any = {};
-    if (canonId) {
-      where.canonId = Number(canonId);
+    if (equipoId) {
+      where.equipoId = Number(equipoId);
     }
     if (fechaInicio || fechaFin) {
       where.fecha = {};
@@ -24,7 +25,7 @@ export async function GET(request: Request) {
     const mantenimientos = await prisma.mantenimientos.findMany({
       where,
       include: {
-        canon: {
+        equipo: {
           select: {
             codigo: true,
             modeloId: true,
@@ -66,11 +67,13 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { canonId, usuarioId, tipo, observacionGeneral, fecha, detalles } = body;
+    const { usuarioId, tipo, observacionGeneral, fecha, detalles } = body;
+    // "canonId": nombre anterior, por si llega una pestaña con la versión previa
+    const equipoId = body.equipoId ?? body.canonId;
 
-    if (!canonId || !usuarioId || !tipo || !detalles || !Array.isArray(detalles)) {
+    if (!equipoId || !usuarioId || !tipo || !detalles || !Array.isArray(detalles)) {
       return Response.json(
-        { message: "El cañón, usuario, tipo y detalles de mantenimiento son obligatorios" },
+        { message: "El equipo, usuario, tipo y detalles de mantenimiento son obligatorios" },
         { status: 400 }
       );
     }
@@ -81,7 +84,7 @@ export async function POST(request: Request) {
       // 1. Crear la cabecera del mantenimiento
       const mantenimiento = await tx.mantenimientos.create({
         data: {
-          canonId: Number(canonId),
+          equipoId: Number(equipoId),
           usuarioId: Number(usuarioId),
           fecha: mantenimientoFecha,
           tipo,
@@ -107,10 +110,10 @@ export async function POST(request: Request) {
 
         // Si la acción es cambio, marcar la pieza instalada anterior como inactiva e instalar una nueva
         if (accion === "cambio") {
-          // Desactivar pieza(s) activa(s) previa(s) para este cañón y tipo de pieza
-          await tx.canonPiezaInstalada.updateMany({
+          // Desactivar pieza(s) activa(s) previa(s) para este equipo y tipo de pieza
+          await tx.equipoPiezaInstalada.updateMany({
             where: {
-              canonId: Number(canonId),
+              equipoId: Number(equipoId),
               piezaId,
               activa: true,
             },
@@ -120,9 +123,9 @@ export async function POST(request: Request) {
           });
 
           // Insertar la nueva instalación con la fecha de la intervención
-          await tx.canonPiezaInstalada.create({
+          await tx.equipoPiezaInstalada.create({
             data: {
-              canonId: Number(canonId),
+              equipoId: Number(equipoId),
               piezaId,
               fechaInstalacion: mantenimientoFecha,
               activa: true,
@@ -131,9 +134,9 @@ export async function POST(request: Request) {
         }
       }
 
-      // 3. Limpiar las alarmas correspondientes en HojaVidaCanon
-      const hojaVida = await tx.hojaVidaCanon.findUnique({
-        where: { canonId: Number(canonId) },
+      // 3. Limpiar las alarmas correspondientes en HojaVidaEquipo
+      const hojaVida = await tx.hojaVidaEquipo.findUnique({
+        where: { equipoId: Number(equipoId) },
       });
 
       if (hojaVida) {
@@ -163,16 +166,16 @@ export async function POST(request: Request) {
           }
         }
         if (Object.keys(updateData).length > 0) {
-          await tx.hojaVidaCanon.update({
-            where: { canonId: Number(canonId) },
+          await tx.hojaVidaEquipo.update({
+            where: { equipoId: Number(equipoId) },
             data: updateData,
           });
         }
       }
 
-      // Cambiar estado del cañón si es necesario. Si fue reparado/mantenido y estaba en "mantenimiento", podemos regresarlo a "activo"
-      await tx.canones.update({
-        where: { id: Number(canonId) },
+      // Cambiar estado del equipo si es necesario. Si fue reparado/mantenido y estaba en "mantenimiento", podemos regresarlo a "activo"
+      await tx.equipo.update({
+        where: { id: Number(equipoId) },
         data: { estado: "activo" },
       });
 

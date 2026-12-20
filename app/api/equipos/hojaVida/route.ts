@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { equipoIdDeQuery } from "@/lib/params";
 import { NextResponse } from "next/server";
 
 // Estas son las claves de los ítems de la hoja de vida que se guardan en la base de datos
@@ -13,12 +14,12 @@ const keys = [
 function toFrontendFormat(hoja: any) {
   const result: any = {
     id: hoja.id,
-    canonId: hoja.canonId,
+    equipoId: hoja.equipoId,
     plant: hoja.planta || "",
     date: hoja.fecha ? hoja.fecha.toISOString() : null,
     hrsOperacion: hoja.hrsOperacion ?? null,
     inspector: hoja.inspector || "",
-    codigoCanon: hoja.codigoCanon || "",
+    codigoEquipo: hoja.codigoEquipo || "",
     modelo: hoja.modelo || "",
     ubicacion: hoja.ubicacion || "",
     turno: hoja.turno || "",
@@ -57,7 +58,7 @@ function toDbFormat(data: any) {
     fecha: data.date ? new Date(data.date) : null,
     hrsOperacion: data.hrsOperacion !== null && data.hrsOperacion !== undefined ? Number(data.hrsOperacion) : null,
     inspector: data.inspector || null,
-    codigoCanon: data.codigoCanon || "",
+    codigoEquipo: data.codigoEquipo || "",
     modelo: data.modelo || null,
     ubicacion: data.ubicacion || null,
     turno: data.turno || null,
@@ -88,35 +89,35 @@ function toDbFormat(data: any) {
   return dbData;
 }
 
-// GET /api/canones/hojaVida?canonId=1
+// GET /api/equipos/hojaVida?equipoId=1
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
-    const canonIdParam = url.searchParams.get("canonId");
-    if (!canonIdParam) {
-      return NextResponse.json({ message: "canonId query param is required" }, { status: 400 });
+    const equipoIdParam = equipoIdDeQuery(url.searchParams);
+    if (!equipoIdParam) {
+      return NextResponse.json({ message: "equipoId query param is required" }, { status: 400 });
     }
-    const canonId = Number(canonIdParam);
+    const equipoId = Number(equipoIdParam);
     
-    let hoja = await prisma.hojaVidaCanon.findUnique({
-      where: { canonId },
+    let hoja = await prisma.hojaVidaEquipo.findUnique({
+      where: { equipoId },
     });
     
     // Si no existe, la creamos prellenada con los datos básicos del cañón
     if (!hoja) {
-      const canon = await prisma.canones.findUnique({
-        where: { id: canonId },
+      const equipo = await prisma.equipo.findUnique({
+        where: { id: equipoId },
         include: { modelo: true, ubicacion: true }
       });
-      if (!canon) {
+      if (!equipo) {
         return NextResponse.json({ message: "Cañón no encontrado" }, { status: 404 });
       }
-      hoja = await prisma.hojaVidaCanon.create({
+      hoja = await prisma.hojaVidaEquipo.create({
         data: {
-          canonId,
-          codigoCanon: canon.codigo,
-          modelo: canon.modelo.nombre,
-          ubicacion: canon.ubicacion.nombre,
+          equipoId,
+          codigoEquipo: equipo.codigo,
+          modelo: equipo.modelo.nombre,
+          ubicacion: equipo.ubicacion.nombre,
           planta: "Planta Principal",
           fecha: new Date(),
         }
@@ -134,14 +135,14 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const data = await request.json();
-    const { canonId } = data;
-    if (!canonId) {
-      return NextResponse.json({ message: "canonId is required" }, { status: 400 });
+    const { equipoId } = data;
+    if (!equipoId) {
+      return NextResponse.json({ message: "equipoId is required" }, { status: 400 });
     }
     const dbData = toDbFormat(data);
-    const hoja = await prisma.hojaVidaCanon.create({
+    const hoja = await prisma.hojaVidaEquipo.create({
       data: {
-        canonId: Number(canonId),
+        equipoId: Number(equipoId),
         ...dbData,
       },
     });
@@ -156,13 +157,13 @@ export async function POST(request: Request) {
 export async function PUT(request: Request) {
   try {
     const data = await request.json();
-    const { canonId, ...rest } = data;
-    if (!canonId) {
-      return NextResponse.json({ message: "canonId is required" }, { status: 400 });
+    const { equipoId, ...rest } = data;
+    if (!equipoId) {
+      return NextResponse.json({ message: "equipoId is required" }, { status: 400 });
     }
     const dbData = toDbFormat(data);
-    const hoja = await prisma.hojaVidaCanon.update({
-      where: { canonId: Number(canonId) },
+    const hoja = await prisma.hojaVidaEquipo.update({
+      where: { equipoId: Number(equipoId) },
       data: dbData,
     });
     return NextResponse.json(toFrontendFormat(hoja));

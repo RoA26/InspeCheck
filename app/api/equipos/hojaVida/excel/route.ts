@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { equipoIdDeQuery } from "@/lib/params";
 import prisma from "@/lib/prisma";
 import ExcelJS from "exceljs";
 import path from "path";
@@ -8,14 +9,14 @@ import fs from "fs";
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
-    const canonIdParam = url.searchParams.get("canonId");
-    if (!canonIdParam) {
-      return NextResponse.json({ message: "canonId es requerido" }, { status: 400 });
+    const equipoIdParam = equipoIdDeQuery(url.searchParams);
+    if (!equipoIdParam) {
+      return NextResponse.json({ message: "equipoId es requerido" }, { status: 400 });
     }
-    const canonId = Number(canonIdParam);
+    const equipoId = Number(equipoIdParam);
 
-    const canon = await prisma.canones.findUnique({
-      where: { id: canonId },
+    const equipo = await prisma.equipo.findUnique({
+      where: { id: equipoId },
       include: {
         modelo: true,
         ubicacion: true,
@@ -24,12 +25,12 @@ export async function GET(request: Request) {
     });
 
     // Verificar si el cañón existe
-    if (!canon) {
+    if (!equipo) {
       return NextResponse.json({ message: "Cañón no encontrado" }, { status: 404 });
     }
 
     // Verificar si la hoja de vida existe
-    const data = canon.hojaVida;
+    const data = equipo.hojaVida;
     if (!data) {
       return NextResponse.json({ message: "Hoja de vida no encontrada para este cañón" }, { status: 404 });
     }
@@ -57,9 +58,9 @@ export async function GET(request: Request) {
     sheet.getCell("F3").value = data.hrsOperacion ?? "";
     sheet.getCell("J3").value = data.inspector || "";
 
-    sheet.getCell("B4").value = canon.codigo;
-    sheet.getCell("D4").value = canon.modelo.nombre;
-    sheet.getCell("F4").value = canon.ubicacion.nombre;
+    sheet.getCell("B4").value = equipo.codigo;
+    sheet.getCell("D4").value = equipo.modelo.nombre;
+    sheet.getCell("F4").value = equipo.ubicacion.nombre;
     sheet.getCell("J4").value = data.turno || "";
 
     sheet.getCell("B5").value = data.presionSET ?? "";
@@ -169,7 +170,7 @@ export async function GET(request: Request) {
       fechaStr = `${day}-${month}-${year}`;
     }
     
-    const downloadFilename = `HojaVida ${canon.codigo} Fecha:${fechaStr}.xlsx`;
+    const downloadFilename = `HojaVida ${equipo.codigo} Fecha:${fechaStr}.xlsx`;
 
     return new Response(buffer, {
       status: 200,

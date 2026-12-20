@@ -8,20 +8,21 @@ export interface PiezaDespiece {
   polygons?: [number, number][][]; // Múltiples zonas de 4 lados para piezas compuestas (ej. varios tornillos)
 }
 
-export interface CanonVista {
+export interface VistaDespiece {
   id: string;
   nombre: string;
   imagen: string;
   piezas?: PiezaDespiece[];
 }
 
-export interface CanonModelo {
-  id: string;
+export interface ModeloDespiece {
+  id: string; // clave del diagrama, se guarda en DespieceCoordenadas.clave
   nombre: string;
+  modeloNombre?: string; // nombre del registro en Modelos al que corresponde el diagrama
   subtitulo?: string;
   imagen: string;
-  imagenes?: string[]; // Múltiples ángulos/fotos del mismo cañón
-  vistas?: CanonVista[]; // Vistas nombradas del mismo cañón
+  imagenes?: string[]; // Múltiples ángulos/fotos del mismo equipo
+  vistas?: VistaDespiece[]; // Vistas nombradas del mismo equipo
   piezas: PiezaDespiece[];
 }
 
@@ -1246,11 +1247,12 @@ export const PIEZAS_DESTROYER_VISTA2: PiezaDespiece[] = PIEZAS_DESTROYER.map((p,
 
 export const PIEZAS_XHV: PiezaDespiece[] = [];
 
-export const CANONES_DISPONIBLES: Record<string, CanonModelo> = {
+export const DIAGRAMAS_DESPIECE: Record<string, ModeloDespiece> = {
   destroyer: {
     id: 'destroyer',
     nombre: 'Destroyer',
-    subtitulo: 'Diagrama de despiece interactivo y catálogo de repuestos del Cañón Destroyer.',
+    modeloNombre: 'DESTROY',
+    subtitulo: 'Diagrama de despiece interactivo y catálogo de repuestos del modelo Destroyer.',
     imagen: '/diagramas/destroyerDespiece.png',
     piezas: PIEZAS_DESTROYER,
     vistas: [
@@ -1271,8 +1273,9 @@ export const CANONES_DISPONIBLES: Record<string, CanonModelo> = {
 
   xhv: {
     id: 'xhv',
-    nombre: 'XHV"',
-    subtitulo: 'Diagrama de despiece interactivo y catálogo de repuestos del Cañón XHV.',
+    nombre: 'XHV',
+    modeloNombre: 'XHV',
+    subtitulo: 'Diagrama de despiece interactivo y catálogo de repuestos del modelo XHV.',
     imagen: '/diagramas/prueba.png',
     piezas: PIEZAS_XHV,
   },

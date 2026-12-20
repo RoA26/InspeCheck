@@ -1,10 +1,11 @@
 import prisma from "@/lib/prisma";
+import { equipoIdDeQuery } from "@/lib/params";
 
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
     const jornadaId = url.searchParams.get("jornadaId");
-    const canonId = url.searchParams.get("canonId");
+    const equipoId = equipoIdDeQuery(url.searchParams);
 
     if (!jornadaId) {
       return Response.json(
@@ -13,11 +14,11 @@ export async function GET(request: Request) {
       );
     }
 
-    if (canonId) {
+    if (equipoId) {
       const inspeccion = await prisma.inspecciones.findFirst({
         where: {
           jornadaId: Number(jornadaId),
-          canonId: Number(canonId),
+          equipoId: Number(equipoId),
         },
         include: {
           respuestas: true,
@@ -27,15 +28,16 @@ export async function GET(request: Request) {
       return Response.json(inspeccion || null);
     }
 
-    // Listar todas las inspecciones de la jornada con cañones y respuestas
+    // Listar todas las inspecciones de la jornada con equipos y respuestas
     const inspecciones = await prisma.inspecciones.findMany({
       where: {
         jornadaId: Number(jornadaId),
       },
       include: {
-        canon: {
+        equipo: {
           include: {
             modelo: { select: { nombre: true } },
+            tipoEquipo: { select: { nombre: true } },
           },
         },
         respuestas: {
@@ -52,7 +54,7 @@ export async function GET(request: Request) {
         },
       },
       orderBy: {
-        canon: {
+        equipo: {
           orden: "asc",
         },
       },
@@ -70,21 +72,23 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { jornadaId, canonId, observacion, respuestas } = body;
+    const { jornadaId, observacion, respuestas } = body;
+    // "canonId": nombre anterior, por si llega una pestaña con la versión previa
+    const equipoId = body.equipoId ?? body.canonId;
 
-    if (!jornadaId || !canonId || !respuestas) {
+    if (!jornadaId || !equipoId || !respuestas) {
       return Response.json(
-        { message: "El ID de jornada, cañón y respuestas son obligatorios" },
+        { message: "El ID de jornada, equipo y respuestas son obligatorios" },
         { status: 400 }
       );
     }
 
     const res = await prisma.$transaction(async (tx) => {
-      // 1. Buscar si ya existe una inspección previa para este cañón en esta jornada
+      // 1. Buscar si ya existe una inspección previa para este equipo en esta jornada
       const inspeccionExistente = await tx.inspecciones.findFirst({
         where: {
           jornadaId: Number(jornadaId),
-          canonId: Number(canonId),
+          equipoId: Number(equipoId),
         },
       });
 
@@ -103,7 +107,7 @@ export async function POST(request: Request) {
       const nuevaInspeccion = await tx.inspecciones.create({
         data: {
           jornadaId: Number(jornadaId),
-          canonId: Number(canonId),
+          equipoId: Number(equipoId),
           horaInicio: new Date(),
           horaFin: new Date(),
           observacion: observacion || null,
@@ -128,7 +132,7 @@ export async function POST(request: Request) {
     return Response.json(res, { status: 201 });
   } catch (error) {
     return Response.json(
-      { message: "Error al registrar la inspección del cañón" },
+      { message: "Error al registrar la inspección del equipo" },
       { status: 500 }
     );
   }

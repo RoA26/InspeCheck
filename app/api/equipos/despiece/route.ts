@@ -1,17 +1,38 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { CANONES_DISPONIBLES } from "@/lib/canones-data";
+import { DIAGRAMAS_DESPIECE } from "@/lib/despiece-data";
 
-const getModel = () => (prisma as any).despieceCoordenadas;
+const getModel = () => prisma.despieceCoordenadas;
 
-// GET: Obtener las coordenadas/polígonos guardados en la nube (auto-migra lo de lib/canones-data.ts a PostgreSQL si no existen)
+// Clave del diagrama ("destroyer", "xhv"). Acepta los nombres antiguos del parámetro.
+function claveDeQuery(searchParams: URLSearchParams): string {
+  return (
+    searchParams.get("clave") ??
+    searchParams.get("canonId") ??
+    searchParams.get("equipoId") ??
+    "destroyer"
+  );
+}
+
+// Modelo de la base al que corresponde el diagrama, si existe
+async function modeloIdDeClave(clave: string): Promise<number | null> {
+  const nombre = DIAGRAMAS_DESPIECE[clave.toLowerCase()]?.modeloNombre;
+  if (!nombre) return null;
+  const modelo = await prisma.modelos.findFirst({
+    where: { nombre: { equals: nombre, mode: "insensitive" } },
+    select: { id: true },
+  });
+  return modelo?.id ?? null;
+}
+
+// GET: Obtener las coordenadas/polígonos guardados en la nube (auto-migra lo de lib/despiece-data.ts a PostgreSQL si no existen)
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const canonId = searchParams.get("canonId") || "destroyer";
+    const clave = claveDeQuery(searchParams);
     const vistaIndex = parseInt(searchParams.get("vistaIndex") || "0", 10);
 
-    const docId = `${canonId}_v${vistaIndex}`;
+    const docId = `${clave}_v${vistaIndex}`;
     const model = getModel();
 
     if (!model) {
@@ -27,8 +48,8 @@ export async function GET(request: Request) {
       return NextResponse.json({ success: true, piezas, fuente: "database" });
     }
 
-    // Auto-migración desde lib/canones-data.ts a PostgreSQL
-    const modeloInfo = CANONES_DISPONIBLES[canonId.toLowerCase()];
+    // Auto-migración desde lib/despiece-data.ts a PostgreSQL
+    const modeloInfo = DIAGRAMAS_DESPIECE[clave.toLowerCase()];
     let piezasMigrar = modeloInfo?.piezas || [];
 
     if (modeloInfo?.vistas && modeloInfo.vistas[vistaIndex]?.piezas) {
@@ -40,7 +61,8 @@ export async function GET(request: Request) {
       await model.create({
         data: {
           id: docId,
-          canonId,
+          clave,
+          modeloId: await modeloIdDeClave(clave),
           vistaIndex,
           piezasJson,
         },
@@ -62,7 +84,8 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { canonId = "destroyer", vistaIndex = 0, piezas } = body;
+    const clave: string = body.clave ?? body.canonId ?? body.equipoId ?? "destroyer";
+    const { vistaIndex = 0, piezas } = body;
 
     if (!Array.isArray(piezas)) {
       return NextResponse.json(
@@ -71,7 +94,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const docId = `${canonId}_v${vistaIndex}`;
+    const docId = `${clave}_v${vistaIndex}`;
     const piezasJson = JSON.stringify(piezas);
     const model = getModel();
 
@@ -87,7 +110,8 @@ export async function POST(request: Request) {
       },
       create: {
         id: docId,
-        canonId,
+        clave,
+        modeloId: await modeloIdDeClave(clave),
         vistaIndex,
         piezasJson,
       },
@@ -111,10 +135,10 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const canonId = searchParams.get("canonId") || "destroyer";
+    const clave = claveDeQuery(searchParams);
     const vistaIndex = parseInt(searchParams.get("vistaIndex") || "0", 10);
 
-    const docId = `${canonId}_v${vistaIndex}`;
+    const docId = `${clave}_v${vistaIndex}`;
     const model = getModel();
 
     if (model) {

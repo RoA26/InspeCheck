@@ -8,11 +8,12 @@ const JWT_SECRET = process.env.JWT_SECRET;
 const permissions: Record<string, string[]> = {
   "/dashboard": ["admin", "usuario", "ingeniero"],
   "/ubicaciones": ["admin", "usuario"],
-  "/canones": ["admin", "usuario"],
+  "/equipos": ["admin", "usuario"],
   "/reportes": ["admin", "usuario", "ingeniero"],
   "/usuario": ["admin"],
   "/checklist": ["admin", "usuario"],
   "/inspeccion": ["admin", "usuario"],
+  "/configuracion": ["admin"],
 
   /* movil */
 };
@@ -116,10 +117,11 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/dashboard") ||
     pathname.startsWith("/inspeccion") ||
     pathname.startsWith("/ubicaciones") ||
-    pathname.startsWith("/canones") ||
+    pathname.startsWith("/equipos") ||
     pathname.startsWith("/checklist") ||
     pathname.startsWith("/reportes") ||
     pathname.startsWith("/usuario") ||
+    pathname.startsWith("/configuracion") ||
     // Movil
     pathname.startsWith("/movil");
 

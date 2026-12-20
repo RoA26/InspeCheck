@@ -6,16 +6,16 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const canonId = Number(id);
+    const equipoId = Number(id);
 
-    if (isNaN(canonId)) {
-      return Response.json({ message: "ID de cañón inválido" }, { status: 400 });
+    if (isNaN(equipoId)) {
+      return Response.json({ message: "ID de equipo inválido" }, { status: 400 });
     }
 
     // Obtener las piezas instaladas actualmente (activas)
-    const piezasInstaladas = await prisma.canonPiezaInstalada.findMany({
+    const piezasInstaladas = await prisma.equipoPiezaInstalada.findMany({
       where: {
-        canonId,
+        equipoId,
         activa: true,
       },
       include: {
@@ -28,15 +28,15 @@ export async function GET(
       },
     });
 
-    // Obtener el último mantenimiento registrado para este cañón
+    // Obtener el último mantenimiento registrado para este equipo
     const ultimoMantenimiento = await prisma.mantenimientos.findFirst({
-      where: { canonId },
+      where: { equipoId },
       orderBy: { fecha: "desc" },
     });
 
     // Obtener la última inspección diaria realizada por los operadores
     const ultimaInspeccion = await prisma.inspecciones.findFirst({
-      where: { canonId },
+      where: { equipoId },
       orderBy: { createdAt: "desc" },
       include: {
         respuestas: {
@@ -57,8 +57,8 @@ export async function GET(
     const mapeosChecklistPiezas = await prisma.checklistItemPieza.findMany();
 
     // Obtener última hoja de vida (parámetros administrativos)
-    const hojaVida = await prisma.hojaVidaCanon.findUnique({
-      where: { canonId },
+    const hojaVida = await prisma.hojaVidaEquipo.findUnique({
+      where: { equipoId },
     });
 
     const ahora = new Date();
@@ -188,48 +188,48 @@ export async function GET(
   }
 }
 
-// POST: Inicializar/sincronizar las piezas del cañón desde el catálogo del modelo
+// POST: Inicializar/sincronizar las piezas del equipo desde el catálogo del modelo
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await params;
-    const canonId = Number(id);
+    const equipoId = Number(id);
 
-    if (isNaN(canonId)) {
-      return Response.json({ message: "ID de cañón inválido" }, { status: 400 });
+    if (isNaN(equipoId)) {
+      return Response.json({ message: "ID de equipo inválido" }, { status: 400 });
     }
 
-    // 1. Obtener el cañón y su modelo
-    const canon = await prisma.canones.findUnique({
-      where: { id: canonId },
+    // 1. Obtener el equipo y su modelo
+    const equipo = await prisma.equipo.findUnique({
+      where: { id: equipoId },
       select: { modeloId: true },
     });
 
-    if (!canon) {
-      return Response.json({ message: "El cañón no existe" }, { status: 404 });
+    if (!equipo) {
+      return Response.json({ message: "El equipo no existe" }, { status: 404 });
     }
 
     // 2. Obtener todas las piezas activas en el catálogo para este modelo
     const piezasCatalogo = await prisma.piezas.findMany({
       where: {
-        modeloId: canon.modeloId,
+        modeloId: equipo.modeloId,
         activo: true,
       },
     });
 
     if (piezasCatalogo.length === 0) {
       return Response.json(
-        { message: "No hay piezas registradas en el catálogo para el modelo de este cañón." },
+        { message: "No hay piezas registradas en el catálogo para el modelo de este equipo." },
         { status: 400 }
       );
     }
 
     // 3. Obtener piezas que ya están instaladas y activas para evitar duplicarlas
-    const yaInstaladas = await prisma.canonPiezaInstalada.findMany({
+    const yaInstaladas = await prisma.equipoPiezaInstalada.findMany({
       where: {
-        canonId,
+        equipoId,
         activa: true,
       },
       select: { piezaId: true },
@@ -244,9 +244,9 @@ export async function POST(
       return Response.json({ message: "Todas las piezas del catálogo ya están instaladas." });
     }
 
-    const creadas = await prisma.canonPiezaInstalada.createMany({
+    const creadas = await prisma.equipoPiezaInstalada.createMany({
       data: piezasAInstalar.map((p) => ({
-        canonId,
+        equipoId,
         piezaId: p.id,
         fechaInstalacion: new Date(),
         activa: true,

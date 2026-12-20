@@ -7,15 +7,15 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const canonId = Number(id);
+    const equipoId = Number(id);
 
-    if (isNaN(canonId)) {
-      return NextResponse.json({ message: "ID de cañón inválido" }, { status: 400 });
+    if (isNaN(equipoId)) {
+      return NextResponse.json({ message: "ID de equipo inválido" }, { status: 400 });
     }
 
-    // 1. Obtener todas las inspecciones para este cañón
+    // 1. Obtener todas las inspecciones para este equipo
     const inspections = await prisma.inspecciones.findMany({
-      where: { canonId },
+      where: { equipoId },
       include: {
         jornada: {
           include: {
@@ -31,9 +31,9 @@ export async function GET(
       orderBy: { createdAt: "desc" },
     });
 
-    // 2. Obtener todos los mantenimientos para este cañón
+    // 2. Obtener todos los mantenimientos para este equipo
     const maintenances = await prisma.mantenimientos.findMany({
-      where: { canonId },
+      where: { equipoId },
       include: {
         usuario: { select: { user: true } },
         detalles: {
@@ -86,9 +86,9 @@ export async function GET(
 
     return NextResponse.json(timeline);
   } catch (error: any) {
-    console.error("Error timeline cañon:", error);
+    console.error("Error timeline equipo:", error);
     return NextResponse.json(
-      { message: "Error al obtener la línea de tiempo del cañón", error: error.message },
+      { message: "Error al obtener la línea de tiempo del equipo", error: error.message },
       { status: 500 }
     );
   }

@@ -3,7 +3,7 @@ import prisma from "@/lib/prisma";
 import ExcelJS from "exceljs";
 import path from "path";
 import fs from "fs";
-import { BRAND } from "@/lib/brand";
+import { BRAND, tituloChecklistDiario } from "@/lib/brand";
 
 export async function GET(
   request: Request,
@@ -41,9 +41,10 @@ export async function GET(
     const inspecciones = await prisma.inspecciones.findMany({
       where: { jornadaId },
       include: {
-        canon: {
+        equipo: {
           include: {
             modelo: true,
+            tipoEquipo: { select: { nombre: true } },
           },
         },
         respuestas: {
@@ -57,7 +58,7 @@ export async function GET(
         },
       },
       orderBy: {
-        canon: {
+        equipo: {
           orden: "asc",
         },
       },
@@ -104,8 +105,13 @@ export async function GET(
       );
     }
 
+    // Título con los tipos de equipo inspeccionados (la hoja base se copia a cada página)
+    baseSheet.getCell("A1").value = tituloChecklistDiario(
+      inspecciones.map((i) => i.equipo.tipoEquipo.nombre),
+    );
+
     // Lógica de Paginación:
-    // Los cañones van desde la fila 7 a la 23 (17 cañones por hoja).
+    // Los equipos van desde la fila 7 a la 23 (17 equipos por hoja).
     // Si la cantidad de inspecciones supera 17, creamos nuevas hojas copiando el formato.
     const ITEMS_PER_PAGE = 17;
     const totalPages = Math.ceil(inspecciones.length / ITEMS_PER_PAGE);
@@ -180,7 +186,7 @@ export async function GET(
       sheet.getCell("A6").value =
         `UBICACION: ${jornada.ubicacion.nombre.toUpperCase()}`;
 
-      // Rellenar el rango de cañones e ítems (Filas 7 a 23)
+      // Rellenar el rango de equipos e ítems (Filas 7 a 23)
       const pageInspecciones = inspecciones.slice(
         p * ITEMS_PER_PAGE,
         (p + 1) * ITEMS_PER_PAGE,
@@ -191,20 +197,20 @@ export async function GET(
         const rowIndex = 7 + i;
         const row = sheet.getRow(rowIndex);
 
-        // Primero limpiar a blanco únicamente el contenido y estilo del rango de celdas A-V de la fila de cañón
+        // Primero limpiar a blanco únicamente el contenido y estilo del rango de celdas A-V de la fila de equipo
         row.getCell("A").value = "";
         row.getCell("O").value = "";
         row.getCell("V").value = "";
         for (let colIdx = 3; colIdx <= 21; colIdx++) {
           // Columnas C a U
-          if (colIdx === 15) continue; // no tocar O (tipo de cañon)
+          if (colIdx === 15) continue; // no tocar O (tipo de equipo)
           const cell = row.getCell(colIdx);
           cell.value = "";
           // Eliminar fill por completo para que no conserve colores de fondo clonados de otras celdas
           cell.fill = undefined as any;
         }
 
-        // Si no hay cañón para esta celda, continuar vacía
+        // Si no hay equipo para esta celda, continuar vacía
         if (i >= pageInspecciones.length) {
           continue;
         }
@@ -212,11 +218,11 @@ export async function GET(
         // Si hay inspección
         const insp = pageInspecciones[i];
 
-        // A (Código Cañón)
-        row.getCell("A").value = insp.canon.codigo;
+        // A (Código Equipo)
+        row.getCell("A").value = insp.equipo.codigo;
 
-        // O (Tipo de Cañón / Modelo)
-        row.getCell("O").value = insp.canon.modelo.nombre;
+        // O (Modelo)
+        row.getCell("O").value = insp.equipo.modelo.nombre;
 
         // V (Observación / Comentarios)
         row.getCell("V").value = insp.observacion || "";
@@ -240,7 +246,7 @@ export async function GET(
 
             // Pintar de color de acuerdo a si representa una falla o no
             const config = configAlertas.find(
-              (c) => c.canonId === insp.canonId && c.itemId === resp.itemId
+              (c) => c.equipoId === insp.equipoId && c.itemId === resp.itemId
             );
 
             let esFalla = false;
