@@ -35,7 +35,7 @@ export const LayoutWrapper = ({ children }: { children: React.ReactNode }) => {
 
   if (isNoLayoutPage) {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col">
+      <div className="min-h-screen bg-[#f5f6f8] flex flex-col">
         <main className="flex-1">
           {children}
         </main>
@@ -44,7 +44,7 @@ export const LayoutWrapper = ({ children }: { children: React.ReactNode }) => {
   }
 
   return (
-    <div className="h-dvh max-h-dvh min-h-0 bg-gray-50 flex overflow-hidden">
+    <div className="h-dvh max-h-dvh min-h-0 bg-[#f5f6f8] flex overflow-hidden">
       {/* Sidebar */}
       <Sidebar isCollapsed={isCollapsed} toggleSidebar={toggleSidebar} />
 
@@ -63,7 +63,7 @@ export const LayoutWrapper = ({ children }: { children: React.ReactNode }) => {
         </main>
 
         {/* Footer */}
-        <footer className="py-2.5 px-8 bg-white border-t border-gray-200 text-center text-xs text-gray-400">
+        <footer className="py-2.5 px-8 bg-white border-t border-gray-200/80 text-center text-xs text-gray-400">
           <p>© {new Date().getFullYear()} {BRAND.nombre} — {BRAND.descripcion}</p>
         </footer>
       </div>

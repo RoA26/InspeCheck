@@ -39,7 +39,7 @@ export const Navbar = ({ onToggleSidebar }: NavbarProps) => {
   };
 
   return (
-    <header className="h-16 bg-white border-b border-gray-200 sticky top-0 z-20 px-4 lg:px-8 flex items-center justify-between shadow-sm">
+    <header className="h-16 bg-white/90 backdrop-blur border-b border-gray-200/80 sticky top-0 z-20 px-4 lg:px-8 flex items-center justify-between shadow-sm">
       <div className="flex items-center gap-4">
         {/* Botón de alternancia para escritorio */}
         <button
@@ -64,7 +64,7 @@ export const Navbar = ({ onToggleSidebar }: NavbarProps) => {
               {role}
             </p>
           </div>
-          <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-blue-500 to-blue-600 flex items-center justify-center text-white border border-blue-200 shadow-sm">
+          <div className="w-10 h-10 rounded-full bg-graphite-950 flex items-center justify-center text-brand ring-2 ring-brand/30">
             <User size={20} />
           </div>
         </div>

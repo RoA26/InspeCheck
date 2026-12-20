@@ -8,14 +8,14 @@ import {
   Helicopter,
   FileText,
   UserCog,
-  Laptop,
   ClipboardList,
   ClipboardCheck,
-  Wrench
+  Wrench,
+  LayoutDashboard
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
-import { userInfo } from "node:os";
 import { BRAND } from "@/lib/brand";
+import { Logo, Wordmark } from "./Logo";
 
 // Interface para las propiedades del item de la barra lateral
 interface SidebarItemProps {
@@ -32,8 +32,8 @@ const SidebarItem = ({ href, icon, label, active, isCollapsed }: SidebarItemProp
     href={href}
     className={`flex items-center ${isCollapsed ? "justify-center px-0" : "px-4 gap-3"} py-3 rounded-lg transition-all duration-200 relative group ${
       active 
-        ? "bg-blue-600 text-white shadow-md" 
-        : "text-gray-400 hover:bg-gray-800 hover:text-white"
+        ? "bg-brand text-brand-ink font-semibold shadow-lg shadow-brand/20"
+        : "text-gray-400 hover:bg-graphite-900 hover:text-white"
     }`}
   >
     <div className="shrink-0">{icon}</div>
@@ -45,12 +45,16 @@ const SidebarItem = ({ href, icon, label, active, isCollapsed }: SidebarItemProp
       </span>
     ) : (
       /* Etiqueta desplegable al pasar el cursor cuando está contraído */
-      <span className="absolute left-full ml-4 px-3 py-2 bg-gray-900 text-white text-xs font-semibold rounded-md opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 whitespace-nowrap z-[100] shadow-xl border border-gray-700">
+      <span className="absolute left-full ml-4 px-3 py-2 bg-graphite-900 text-white text-xs font-semibold rounded-md opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 whitespace-nowrap z-[100] shadow-xl border border-graphite-700">
         {label}
       </span>
     )}  
   </Link>
 );
+
+// Dos primeras letras del usuario para el avatar
+const iniciales = (nombre?: string | null) =>
+  (nombre ?? "").trim().slice(0, 2).toUpperCase() || "?";
 
 // Interface para las propiedades del sidebar
 interface SidebarProps {
@@ -67,23 +71,17 @@ export const Sidebar = ({ isCollapsed, toggleSidebar }: SidebarProps) => {
   return (
     <>
       <aside 
-        className={`fixed inset-y-0 left-0 z-40 bg-[#1a202c] shadow-2xl transition-all duration-300 ease-in-out lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 bg-graphite-950 shadow-2xl transition-all duration-300 ease-in-out lg:translate-x-0 ${
           isCollapsed ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         } ${isCollapsed ? "w-14" : "w-[14.5rem]"}`}
       >
         <div className="flex flex-col h-full relative">
 
           {/* Logo / Brand */}
-          <div className={`border-b border-gray-700 flex items-center ${isCollapsed ? "justify-center py-6 px-0" : "p-6 gap-3"}`}>
-            <Link href="/dashboard" className="flex items-center gap-3">
-              <div className="bg-blue-500 p-2 rounded-lg shrink-0">
-                <Laptop className="text-white" size={24} />
-              </div>
-              {!isCollapsed && (
-                <span className="text-xl font-bold text-white tracking-tight">
-                  {BRAND.nombre}
-                </span>
-              )}
+          <div className={`border-b border-graphite-800 flex items-center ${isCollapsed ? "justify-center py-6 px-0" : "p-6 gap-3"}`}>
+            <Link href="/dashboard" className="flex items-center gap-2.5" aria-label={BRAND.nombre}>
+              <Logo size={isCollapsed ? 28 : 32} className="shrink-0" />
+              {!isCollapsed && <Wordmark className="text-xl text-white" />}
             </Link>
           </div>
 
@@ -92,9 +90,20 @@ export const Sidebar = ({ isCollapsed, toggleSidebar }: SidebarProps) => {
 
             {/* --- Sección: Menú Principal --- */}
             {!isCollapsed && (
-              <div className="text-[10px] font-semibold text-gray-500 uppercase tracking-widest mb-4 px-4">
+              <div className="text-[10px] font-semibold text-graphite-400 uppercase tracking-widest mb-4 px-4">
                 Menú Principal
               </div>
+            )}
+
+            {/* Dashboard: todos los roles con sesión */}
+            {role && (
+              <SidebarItem
+                href="/dashboard"
+                icon={<LayoutDashboard size={22} />}
+                label="Dashboard"
+                active={pathname === "/dashboard"}
+                isCollapsed={isCollapsed}
+              />
             )}
 
             {/* Inspección: admin, usuario */}
@@ -154,7 +163,7 @@ export const Sidebar = ({ isCollapsed, toggleSidebar }: SidebarProps) => {
 
             {/* --- Sección: Reportes --- */}
             {(role === "admin" || role === "usuario") && !isCollapsed && (
-              <div className="text-[10px] font-semibold text-gray-500 uppercase tracking-widest my-4 px-4">
+              <div className="text-[10px] font-semibold text-graphite-400 uppercase tracking-widest my-4 px-4">
                 Reportes
               </div>
             )}
@@ -172,7 +181,7 @@ export const Sidebar = ({ isCollapsed, toggleSidebar }: SidebarProps) => {
             
             {/* --- Sección: Otros --- */}
             {role === "admin" && !isCollapsed && (
-              <div className="text-[10px] font-semibold text-gray-500 uppercase tracking-widest my-4 px-4">
+              <div className="text-[10px] font-semibold text-graphite-400 uppercase tracking-widest my-4 px-4">
                 Otros
               </div>
             )}
@@ -190,22 +199,22 @@ export const Sidebar = ({ isCollapsed, toggleSidebar }: SidebarProps) => {
 
 
             <div className="pt-4 mt-auto">
-              <div className="border-t border-gray-700 my-4 opacity-50"></div>
+              <div className="border-t border-graphite-800 my-4"></div>
               {!isCollapsed && (
-                <p className="text-[10px] text-gray-500 italic px-4 text-center">CheckList Diario v1.0</p>
+                <p className="text-[10px] text-graphite-400 px-4 text-center">{BRAND.nombre} v1.0</p>
               )}
             </div>
           </nav>
 
           {/* Perfil de usuario */}
-          <div className={`p-4 border-t border-gray-700 bg-gray-900/50 flex items-center ${isCollapsed ? "justify-center px-2" : "gap-3"}`}>
-            <div className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center text-white font-bold text-xs shrink-0 shadow-inner">
-              SL
+          <div className={`p-4 border-t border-graphite-800 bg-graphite-900/60 flex items-center ${isCollapsed ? "justify-center px-2" : "gap-3"}`}>
+            <div className="w-8 h-8 rounded-full bg-graphite-800 ring-1 ring-brand/40 flex items-center justify-center text-brand font-bold text-xs shrink-0">
+              {iniciales(user)}
             </div>
             {!isCollapsed && (
               <div className="flex flex-col min-w-0">
                 <span className="text-sm font-medium text-white truncate">{user}</span>
-                <span className="text-[9px] text-gray-400 uppercase tracking-tighter">{role}</span>
+                <span className="text-[9px] text-graphite-400 uppercase tracking-tighter">{role}</span>
               </div>
             )}
           </div>

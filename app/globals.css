@@ -1,26 +1,68 @@
 @import "tailwindcss";
 
+/*
+ * Identidad visual de InspeCheck: grafito frío + acento lima.
+ * Los tokens viven aquí y se usan como clases de Tailwind:
+ * bg-brand, text-brand-600, bg-graphite-950, text-brand-ink, etc.
+ */
+@theme {
+  /* Acento lima ("Lima control") */
+  --color-brand: #8bc34a;
+  --color-brand-ink: #10160a; /* texto sobre el acento */
+  --color-brand-50: #f3f9ea;
+  --color-brand-100: #e4f2cf;
+  --color-brand-200: #cbe6a3;
+  --color-brand-300: #aed676;
+  --color-brand-400: #8bc34a;
+  --color-brand-500: #74ab35;
+  --color-brand-600: #5c8c27;
+  --color-brand-700: #4a721f;
+  --color-brand-800: #3c5b1b;
+  --color-brand-900: #324b19;
+
+  /* Grafito frío para sidebar y superficies oscuras */
+  --color-graphite-950: #111417;
+  --color-graphite-900: #1a1e22;
+  --color-graphite-800: #272c31;
+  --color-graphite-700: #353b42;
+  --color-graphite-400: #8a939c;
+
+  /*
+   * El azul que usaban las pantallas heredadas pasa a ser el acento,
+   * así toda la app toma la nueva identidad sin tocar cada página.
+   * Al rediseñar una pantalla, cambiar blue-* por brand-*.
+   */
+  --color-blue-50: var(--color-brand-50);
+  --color-blue-100: var(--color-brand-100);
+  --color-blue-200: var(--color-brand-200);
+  --color-blue-300: var(--color-brand-300);
+  --color-blue-400: var(--color-brand-500);
+  --color-blue-500: var(--color-brand-500);
+  --color-blue-600: var(--color-brand-600);
+  --color-blue-700: var(--color-brand-700);
+  --color-blue-800: var(--color-brand-800);
+  --color-blue-900: var(--color-brand-900);
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --background: #f5f6f8;
+  --foreground: #15171b;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+
+::selection {
+  background: var(--color-brand-200);
+  color: var(--color-brand-ink);
+}
+
+:focus-visible {
+  outline-color: var(--color-brand-500);
 }
