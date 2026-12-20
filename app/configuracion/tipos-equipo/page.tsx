@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Pencil, Plus, Shapes, Trash2, X } from "lucide-react";
+import { ClipboardCheck, Pencil, Plus, Shapes, Trash2, X } from "lucide-react";
 import { ICONOS_EQUIPO, IconoTipoEquipo } from "@/lib/iconos-equipo";
 
 type Modelo = {
@@ -22,6 +22,7 @@ type TipoEquipo = {
   activo: boolean;
   modelos: Modelo[];
   _count: { equipos: number };
+  plantillaHojaVida: { id: number } | null;
 };
 
 type FormTipo = {
@@ -228,6 +229,18 @@ export default function TiposEquipoPage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
+                  <Link
+                    href={`/configuracion/tipos-equipo/${tipo.id}/hoja-vida`}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 mr-1 rounded-full text-xs font-semibold border transition-colors ${
+                      tipo.plantillaHojaVida
+                        ? "border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100"
+                        : "border-dashed border-gray-300 text-gray-500 hover:border-brand-300 hover:text-brand-700"
+                    }`}
+                    title={tipo.plantillaHojaVida ? "Editar la hoja de vida de este tipo" : "Este tipo aún no tiene hoja de vida"}
+                  >
+                    <ClipboardCheck size={14} />
+                    {tipo.plantillaHojaVida ? "Hoja de vida" : "Configurar hoja de vida"}
+                  </Link>
                   <button
                     onClick={() => abrirTipo(tipo)}
                     className="p-2 rounded-full hover:bg-amber-50 text-amber-600 transition-colors"
