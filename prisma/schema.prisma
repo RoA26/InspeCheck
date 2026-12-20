@@ -33,28 +33,51 @@ model Ubicaciones {
   updatedAt   DateTime             @updatedAt
 
   // Relaciones
-  canones     Canones[]
+  equipos     Equipo[]
   jornadas    JornadasInspeccion[]
   checklists  UbicacionChecklist[]
 }
 
-// 2. Modelos de Cañón
-model Modelos {
-  id          Int               @id @default(autoincrement())
-  nombre      String
+// 2. Tipos de equipo (cañón de aire, bomba, compresor...)
+model TipoEquipo {
+  id          Int      @id @default(autoincrement())
+  nombre      String   @unique
   descripcion String?
-  activo      Boolean           @default(true)
+  icono       String?  // nombre de un ícono de lucide-react, ej. "wind"
+  activo      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   // Relaciones
-  canones     Canones[]
-  piezas      Piezas[]
+  modelos     Modelos[]
+  equipos     Equipo[]
 }
 
-// 3. Cañones
-model Canones {
+// 3. Modelos de equipo (pertenecen a un tipo)
+model Modelos {
+  id           Int        @id @default(autoincrement())
+  nombre       String
+  descripcion  String?
+  activo       Boolean    @default(true)
+  tipoEquipoId Int
+
+  // Relaciones
+  tipoEquipo   TipoEquipo @relation(fields: [tipoEquipoId], references: [id])
+  equipos      Equipo[]
+  piezas       Piezas[]
+  despieces    DespieceCoordenadas[]
+
+  @@unique([tipoEquipoId, nombre])
+  // Destino de la FK compuesta de Equipo: garantiza que el modelo sea del mismo tipo que el equipo
+  @@unique([id, tipoEquipoId])
+}
+
+// 4. Equipos
+model Equipo {
   id           Int            @id @default(autoincrement())
   codigo       String
   serie        String?
+  tipoEquipoId Int
   modeloId     Int
   ubicacionId  Int
   estado       String         @default("activo")
@@ -64,13 +87,16 @@ model Canones {
   updatedAt    DateTime       @updatedAt
 
   // Relaciones
-  modelo        Modelos               @relation(fields: [modeloId], references: [id])
-  ubicacion     Ubicaciones           @relation(fields: [ubicacionId], references: [id])
-  inspecciones  Inspecciones[]
-  alertasConfig AlertasConfig[]
-  hojaVida      HojaVidaCanon?
-  mantenimientos Mantenimientos[]
-  canonPiezas    CanonPiezaInstalada[]
+  tipoEquipo       TipoEquipo            @relation(fields: [tipoEquipoId], references: [id])
+  modelo           Modelos               @relation(fields: [modeloId, tipoEquipoId], references: [id, tipoEquipoId])
+  ubicacion        Ubicaciones           @relation(fields: [ubicacionId], references: [id])
+  inspecciones     Inspecciones[]
+  alertasConfig    AlertasConfig[]
+  hojaVida         HojaVidaEquipo?
+  mantenimientos   Mantenimientos[]
+  piezasInstaladas EquipoPiezaInstalada[]
+
+  @@index([tipoEquipoId])
 }
 
 // 4. Checklist Items (Administrables)
@@ -126,11 +152,11 @@ model JornadasInspeccion {
   inspecciones       Inspecciones[]
 }
 
-// 7. Inspecciones individuales por cañón
+// 7. Inspecciones individuales por equipo
 model Inspecciones {
   id         Int                   @id @default(autoincrement())
   jornadaId  Int
-  canonId    Int
+  equipoId   Int
   horaInicio DateTime?
   horaFin    DateTime?
   observacion String?
@@ -139,7 +165,7 @@ model Inspecciones {
 
   // Relaciones
   jornada    JornadasInspeccion    @relation(fields: [jornadaId], references: [id])
-  canon      Canones               @relation(fields: [canonId], references: [id])
+  equipo     Equipo                @relation(fields: [equipoId], references: [id])
   respuestas RespuestasChecklist[]
 }
 
@@ -158,10 +184,10 @@ model RespuestasChecklist {
   item         ChecklistItems @relation(fields: [itemId], references: [id])
 }
 
-// 9. Configuración de Alertas por Cañón
+// 9. Configuración de Alertas por Equipo
 model AlertasConfig {
   id         Int            @id @default(autoincrement())
-  canonId    Int
+  equipoId   Int
   itemId     Int
   valorFalla String         // ej. "SI", "NO", "MALO", "DEFECTUOSO"
   critico    Boolean        @default(false)
@@ -170,10 +196,10 @@ model AlertasConfig {
   updatedAt  DateTime       @updatedAt
 
   // Relaciones
-  canon      Canones        @relation(fields: [canonId], references: [id], onDelete: Cascade)
+  equipo     Equipo         @relation(fields: [equipoId], references: [id], onDelete: Cascade)
   item       ChecklistItems @relation(fields: [itemId], references: [id], onDelete: Cascade)
 
-  @@unique([canonId, itemId])
+  @@unique([equipoId, itemId])
 }
 
 model ColumnMapping {
@@ -194,15 +220,15 @@ enum Estado {
   NA
 }
 
-// 11. Modelo de hoja de vida del cañon
-model HojaVidaCanon {
+// 11. Hoja de vida del equipo
+model HojaVidaEquipo {
   id               Int      @id @default(autoincrement())
-  canonId          Int      @unique
+  equipoId         Int      @unique
   planta           String?
   fecha            DateTime?
   hrsOperacion     Int?
   inspector        String?
-  codigoCanon      String   @unique
+  codigoEquipo     String   @unique
   modelo           String?
   ubicacion        String?
   turno            String?
@@ -276,10 +302,10 @@ model HojaVidaCanon {
   hora             DateTime?
 
   // Relaciones
-  canon            Canones  @relation(fields: [canonId], references: [id], onDelete: Cascade)
+  equipo           Equipo   @relation(fields: [equipoId], references: [id], onDelete: Cascade)
 }
 
-// 12. Catálogo de Piezas (según el modelo de cañón)
+// 12. Catálogo de Piezas (según el modelo de equipo)
 model Piezas {
   id            Int      @id @default(autoincrement())
   modeloId      Int
@@ -292,29 +318,29 @@ model Piezas {
   updatedAt     DateTime @updatedAt
 
   modelo        Modelos                @relation(fields: [modeloId], references: [id])
-  instalaciones CanonPiezaInstalada[]
+  instalaciones EquipoPiezaInstalada[]
   detalles      MantenimientoDetalle[]
   itemMappings  ChecklistItemPieza[]
 }
 
-// 13. Pieza instalada en un cañón específico (estado actual)
-model CanonPiezaInstalada {
+// 13. Pieza instalada en un equipo específico (estado actual)
+model EquipoPiezaInstalada {
   id                 Int       @id @default(autoincrement())
-  canonId            Int
+  equipoId           Int
   piezaId            Int
   fechaInstalacion   DateTime  @default(now())
-  duracionDiasOverride Int?    // opcional, por si esa pieza en ESE cañón dura distinto (ej. ubicación más agresiva)
+  duracionDiasOverride Int?    // opcional, por si esa pieza en ESE equipo dura distinto (ej. ubicación más agresiva)
   activa             Boolean   @default(true) // false = ya fue reemplazada
   createdAt          DateTime  @default(now())
 
-  canon              Canones   @relation(fields: [canonId], references: [id], onDelete: Cascade)
+  equipo             Equipo    @relation(fields: [equipoId], references: [id], onDelete: Cascade)
   pieza              Piezas    @relation(fields: [piezaId], references: [id], onDelete: Cascade)
 }
 
 // 14. Mantenimientos (cabecera)
 model Mantenimientos {
   id                  Int      @id @default(autoincrement())
-  canonId             Int
+  equipoId            Int
   usuarioId           Int
   fecha               DateTime @default(now())
   tipo                String
@@ -322,7 +348,7 @@ model Mantenimientos {
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
-  canon               Canones                @relation(fields: [canonId], references: [id], onDelete: Cascade)
+  equipo              Equipo                 @relation(fields: [equipoId], references: [id], onDelete: Cascade)
   usuario             Usuarios               @relation(fields: [usuarioId], references: [id])
   detalles            MantenimientoDetalle[]
 }
@@ -354,11 +380,14 @@ model ChecklistItemPieza {
 
 // 17. Coordenadas y Polígonos de Despiece en la Nube
 model DespieceCoordenadas {
-  id         String   @id // Formato: "canonId_vIndex" ej. "destroyer_v0"
-  canonId    String
+  id         String   @id // Formato: "clave_vIndex" ej. "destroyer_v0"
+  clave      String   // clave del diagrama en lib/despiece-data.ts, ej. "destroyer"
+  modeloId   Int?
   vistaIndex Int      @default(0)
   piezasJson String   @db.Text
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+
+  modelo     Modelos? @relation(fields: [modeloId], references: [id], onDelete: SetNull)
 }
 
