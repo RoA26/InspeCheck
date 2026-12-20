@@ -1,6 +1,7 @@
 import prisma from "@/lib/prisma";
 import jwt from "jsonwebtoken";
 import { cookies } from "next/headers";
+import { hashPassword, verificarPassword } from "@/lib/password";
 
 // Función para manejar la solicitud POST de inicio de sesión
 export async function POST(request: Request) {
@@ -17,9 +18,10 @@ export async function POST(request: Request) {
   const normalizedUser = user.toLowerCase().replace(/\s+/g, "");
 
   const usuario = await prisma.usuarios.findFirst({
-    where: { user: normalizedUser, password },
+    where: { user: normalizedUser },
     select: {
       id: true,
+      password: true,
       user: true,
       role: true,
       activo: true,
@@ -27,8 +29,11 @@ export async function POST(request: Request) {
     },
   });
 
-  // Verificar si el usuario existe
-  if (!usuario) {
+  // Verificar si el usuario existe y la contraseña coincide
+  const verificacion = usuario
+    ? await verificarPassword(password, usuario.password)
+    : { ok: false, requiereRehash: false };
+  if (!usuario || !verificacion.ok) {
     return Response.json({ message: "Credenciales inválidas" }, { status: 401 });
   }
 
@@ -55,6 +60,10 @@ export async function POST(request: Request) {
     data: {
       enLinea: true,
       ultimaConexion: ahora,
+      // Las contraseñas antiguas en texto plano se guardan con hash al entrar
+      ...(verificacion.requiereRehash
+        ? { password: await hashPassword(password) }
+        : {}),
     },
   });
 
@@ -69,7 +78,7 @@ export async function POST(request: Request) {
   const cookieStore = await cookies();
   cookieStore.set("token", token, {
     httpOnly: true,
-    secure: false,
+    secure: process.env.COOKIE_SECURE === "true",
     sameSite: "lax",
     path: "/",
     maxAge: 60 * 60 * 8,
