@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { normalizarBackup } from "@/lib/backup";
+import type { Prisma } from "@/app/generated/prisma/client";
 
 // Función para manejar la solicitud POST de importación de backup
 export async function POST(request: Request) {
@@ -28,7 +29,15 @@ export async function POST(request: Request) {
       await tx.alertasConfig.deleteMany();
       await tx.respuestasChecklist.deleteMany();
       await tx.inspecciones.deleteMany();
-      await tx.hojaVidaEquipo.deleteMany();
+      await tx.hojaVidaRegistroItem.deleteMany();
+      await tx.hojaVidaRegistroCampo.deleteMany();
+      await tx.hojaVidaRegistroFalla.deleteMany();
+      await tx.hojaVidaRegistro.deleteMany();
+      await tx.hojaVidaItem.deleteMany();
+      await tx.hojaVidaSeccion.deleteMany();
+      await tx.hojaVidaCampo.deleteMany();
+      await tx.hojaVidaFalla.deleteMany();
+      await tx.hojaVidaPlantilla.deleteMany();
       await tx.jornadasInspeccion.deleteMany();
       await tx.ubicacionChecklist.deleteMany();
       await tx.equipo.deleteMany();
@@ -61,9 +70,27 @@ export async function POST(request: Request) {
       if (data.equipos && data.equipos.length > 0) {
         await tx.equipo.createMany({ data: data.equipos });
       }
-      if (data.hojaVidaEquipo.length > 0) {
-        await tx.hojaVidaEquipo.createMany({ data: data.hojaVidaEquipo });
-      }
+      // Hoja de vida: plantillas por tipo y registros por equipo
+      // Devuelve el mismo tipo de fila recibido, con los campos de fecha convertidos
+      const conFechas = <T,>(filas: T[] | undefined, campos: string[]): T[] =>
+        (filas ?? []).map((f) => {
+          const copia = { ...f } as Record<string, unknown>;
+          for (const c of campos) if (copia[c]) copia[c] = new Date(String(copia[c]));
+          return copia as T;
+        });
+      const hv = {
+        plantillas: conFechas<Prisma.HojaVidaPlantillaCreateManyInput>(data.hojaVidaPlantillas, ["createdAt", "updatedAt"]),
+        registros: conFechas<Prisma.HojaVidaRegistroCreateManyInput>(data.hojaVidaRegistros, ["fecha", "hora", "createdAt", "updatedAt"]),
+      };
+      if (hv.plantillas.length > 0) await tx.hojaVidaPlantilla.createMany({ data: hv.plantillas });
+      if (data.hojaVidaSecciones?.length) await tx.hojaVidaSeccion.createMany({ data: data.hojaVidaSecciones });
+      if (data.hojaVidaItems?.length) await tx.hojaVidaItem.createMany({ data: data.hojaVidaItems });
+      if (data.hojaVidaCampos?.length) await tx.hojaVidaCampo.createMany({ data: data.hojaVidaCampos });
+      if (data.hojaVidaFallas?.length) await tx.hojaVidaFalla.createMany({ data: data.hojaVidaFallas });
+      if (hv.registros.length > 0) await tx.hojaVidaRegistro.createMany({ data: hv.registros });
+      if (data.hojaVidaRegistroItems?.length) await tx.hojaVidaRegistroItem.createMany({ data: data.hojaVidaRegistroItems });
+      if (data.hojaVidaRegistroCampos?.length) await tx.hojaVidaRegistroCampo.createMany({ data: data.hojaVidaRegistroCampos });
+      if (data.hojaVidaRegistroFallas?.length) await tx.hojaVidaRegistroFalla.createMany({ data: data.hojaVidaRegistroFallas });
       if (data.alertasConfig && data.alertasConfig.length > 0) {
         await tx.alertasConfig.createMany({ data: data.alertasConfig });
       }
@@ -155,7 +182,12 @@ export async function POST(request: Request) {
         "ChecklistItems",
         "ColumnMapping",
         "Equipo",
-        "HojaVidaEquipo",
+        "HojaVidaPlantilla",
+        "HojaVidaSeccion",
+        "HojaVidaItem",
+        "HojaVidaCampo",
+        "HojaVidaFalla",
+        "HojaVidaRegistro",
         "AlertasConfig",
         "JornadasInspeccion",
         "Inspecciones",

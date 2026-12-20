@@ -16,6 +16,7 @@ export async function GET(request: Request) {
           include: { _count: { select: { equipos: true, piezas: true } } },
         },
         _count: { select: { equipos: true } },
+        plantillaHojaVida: { select: { id: true } },
       },
       orderBy: { nombre: "asc" },
     });

@@ -45,7 +45,17 @@ export async function GET(
       orderBy: { fecha: "desc" },
     });
 
-    // 3. Formatear y consolidar en una sola línea de tiempo
+    // 3. Registros de hoja de vida, con sus ítems en falla y fallas marcadas
+    const registrosHojaVida = await prisma.hojaVidaRegistro.findMany({
+      where: { equipoId },
+      include: {
+        items: { where: { estado: "FALLA" }, include: { item: { select: { codigo: true, nombre: true } } } },
+        fallas: { include: { falla: { select: { nombre: true } } } },
+      },
+      orderBy: { fecha: "desc" },
+    });
+
+    // 4. Formatear y consolidar en una sola línea de tiempo
     const inspTimeline = inspections.map((i) => ({
       id: `inspeccion-${i.id}`,
       tipo: "inspeccion",
@@ -79,8 +89,22 @@ export async function GET(
       ),
     }));
 
+    const hojaVidaTimeline = registrosHojaVida.map((r) => ({
+      id: `hojaVida-${r.id}`,
+      tipo: "hojaVida",
+      fecha: r.fecha.toISOString(),
+      usuario: r.inspector || r.tecnico || "Sin inspector",
+      observacion: r.observaciones || "Registro de hoja de vida sin observaciones.",
+      detalles: [
+        ...r.fallas.map((f) => `Falla: ${f.falla.nombre}`),
+        ...r.items.map(
+          (i) => `${i.item.codigo} ${i.item.nombre}: FALLA${i.observacion ? ` (${i.observacion})` : ""}`
+        ),
+      ],
+    }));
+
     // Combinar y ordenar por fecha descendente (más reciente primero)
-    const timeline = [...inspTimeline, ...maintTimeline].sort(
+    const timeline = [...inspTimeline, ...maintTimeline, ...hojaVidaTimeline].sort(
       (a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()
     );
 

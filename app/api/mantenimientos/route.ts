@@ -134,44 +134,8 @@ export async function POST(request: Request) {
         }
       }
 
-      // 3. Limpiar las alarmas correspondientes en HojaVidaEquipo
-      const hojaVida = await tx.hojaVidaEquipo.findUnique({
-        where: { equipoId: Number(equipoId) },
-      });
-
-      if (hojaVida) {
-        const updateData: any = {};
-        for (const det of detalles) {
-          const pieza = await tx.piezas.findUnique({
-            where: { id: Number(det.piezaId) },
-            select: { nombre: true },
-          });
-          if (pieza) {
-            const nombreUpper = pieza.nombre.toUpperCase();
-            if (nombreUpper.includes("SOLENOIDE") || nombreUpper.includes("BOBINA")) {
-              updateData.solenoideSinRespuesta = false;
-            }
-            if (nombreUpper.includes("MANGUERA") || nombreUpper.includes("ACOPLE") || nombreUpper.includes("CONECTOR") || nombreUpper.includes("TUBO")) {
-              updateData.fugasNeumaticas = false;
-            }
-            if (nombreUpper.includes("MANOMETRO") || nombreUpper.includes("PRESION")) {
-              updateData.manometroDañado = false;
-            }
-            if (nombreUpper.includes("SILENCIADOR")) {
-              updateData.silenciadorDañado = false;
-            }
-            if (nombreUpper.includes("TORNILLO") || nombreUpper.includes("PERNO") || nombreUpper.includes("ANCLAJE")) {
-              updateData.tornillosSueltos = false;
-            }
-          }
-        }
-        if (Object.keys(updateData).length > 0) {
-          await tx.hojaVidaEquipo.update({
-            where: { equipoId: Number(equipoId) },
-            data: updateData,
-          });
-        }
-      }
+      // Las fallas de la hoja de vida no se borran: el historial se conserva y la
+      // salud de las piezas ignora las que tienen un mantenimiento posterior.
 
       // Cambiar estado del equipo si es necesario. Si fue reparado/mantenido y estaba en "mantenimiento", podemos regresarlo a "activo"
       await tx.equipo.update({

@@ -23,7 +23,15 @@ export async function GET() {
       mantenimientos: await prisma.mantenimientos.findMany(),
       mantenimientoDetalle: await prisma.mantenimientoDetalle.findMany(),
       checklistItemPieza: await prisma.checklistItemPieza.findMany(),
-      hojaVidaEquipo: await prisma.hojaVidaEquipo.findMany(),
+      hojaVidaPlantillas: await prisma.hojaVidaPlantilla.findMany(),
+      hojaVidaSecciones: await prisma.hojaVidaSeccion.findMany(),
+      hojaVidaItems: await prisma.hojaVidaItem.findMany(),
+      hojaVidaCampos: await prisma.hojaVidaCampo.findMany(),
+      hojaVidaFallas: await prisma.hojaVidaFalla.findMany(),
+      hojaVidaRegistros: await prisma.hojaVidaRegistro.findMany(),
+      hojaVidaRegistroItems: await prisma.hojaVidaRegistroItem.findMany(),
+      hojaVidaRegistroCampos: await prisma.hojaVidaRegistroCampo.findMany(),
+      hojaVidaRegistroFallas: await prisma.hojaVidaRegistroFalla.findMany(),
       despieceCoordenadas: await prisma.despieceCoordenadas.findMany(),
     };
 

@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { nivelPorPalabras, peorNivel, piezaResuelveFalla, type NivelSalud } from "@/lib/salud-piezas";
 
 export async function GET(
   request: Request,
@@ -56,10 +57,31 @@ export async function GET(
     // Obtener todos los mapeos de checklist a piezas
     const mapeosChecklistPiezas = await prisma.checklistItemPieza.findMany();
 
-    // Obtener última hoja de vida (parámetros administrativos)
-    const hojaVida = await prisma.hojaVidaEquipo.findUnique({
+    // Último registro de hoja de vida: sus fallas marcadas e ítems en FALLA
+    const ultimoRegistro = await prisma.hojaVidaRegistro.findFirst({
       where: { equipoId },
+      orderBy: [{ fecha: "desc" }, { createdAt: "desc" }],
+      include: {
+        fallas: { include: { falla: { select: { nombre: true } } } },
+        items: { where: { estado: "FALLA" }, include: { item: { select: { nombre: true } } } },
+      },
     });
+
+    // Una falla de la hoja de vida deja de contar si después se intervino una
+    // pieza de la misma familia (antes el mantenimiento borraba la casilla).
+    let fallasHojaVida: string[] = [];
+    if (ultimoRegistro) {
+      const intervenidasDespues = await prisma.mantenimientoDetalle.findMany({
+        where: { mantenimiento: { equipoId, fecha: { gt: ultimoRegistro.fecha } } },
+        select: { pieza: { select: { nombre: true } } },
+      });
+      fallasHojaVida = [
+        ...ultimoRegistro.fallas.map((f) => f.falla.nombre),
+        ...ultimoRegistro.items.map((i) => i.item.nombre),
+      ].filter(
+        (texto) => !intervenidasDespues.some((d) => piezaResuelveFalla(d.pieza.nombre, texto))
+      );
+    }
 
     const ahora = new Date();
 
@@ -75,7 +97,7 @@ export async function GET(
         porcentajeUso = Math.min(100, Math.round((diasTranscurridos / duracion) * 100));
       }
 
-      let estadoSalud = "correcto";
+      let estadoSalud: NivelSalud = "correcto";
       if (duracion > 0) {
         if (porcentajeUso >= 100) {
           estadoSalud = "critico";
@@ -84,84 +106,34 @@ export async function GET(
         }
       }
 
-      // 1. Sincronización con fallas activas de la última INSPECCIÓN DIARIA
+      // 1. Fallas activas de la última INSPECCIÓN DIARIA
       if (tieneFallaActivaDeInspeccion && ultimaInspeccion) {
         const respuestasFallidas = ultimaInspeccion.respuestas.filter((resp) => {
           const est = resp.estado.toLowerCase().trim();
-          const critico = resp.item.critico;
-          if (critico) {
+          if (resp.item.critico) {
             return est === "si" || est === "malo" || est === "x" || est === "defectuoso";
-          } else {
-            return est === "no" || est === "malo" || est === "x" || est === "defectuoso";
           }
+          return est === "no" || est === "malo" || est === "x" || est === "defectuoso";
         });
 
-        // A. Verificar mapeo manual (Opción A)
+        // A. Mapeo manual ítem → pieza
         const tieneMapeoFallido = respuestasFallidas.some((resp) =>
           mapeosChecklistPiezas.some((m) => m.itemId === resp.itemId && m.piezaId === inst.piezaId)
         );
 
         if (tieneMapeoFallido) {
           estadoSalud = "critico";
-        } else if (respuestasFallidas.length > 0) {
-          // B. Respaldo por palabras clave (Opción B)
-          const nombrePiezaUpper = inst.pieza.nombre.toUpperCase();
-
-          respuestasFallidas.forEach((falla) => {
-            const nombreFallaUpper = falla.item.nombre.toUpperCase();
-
-            if (nombreFallaUpper.includes("SOLENOIDE") || nombreFallaUpper.includes("BOBINA")) {
-              if (nombrePiezaUpper.includes("SOLENOIDE") || nombrePiezaUpper.includes("BOBINA")) {
-                estadoSalud = "critico";
-              }
-            }
-            if (nombreFallaUpper.includes("FUGA") || nombreFallaUpper.includes("MANGUERA") || nombreFallaUpper.includes("ACOPLE")) {
-              if (nombrePiezaUpper.includes("MANGUERA") || nombrePiezaUpper.includes("ACOPLE") || nombrePiezaUpper.includes("CONECTOR") || nombrePiezaUpper.includes("TUBO")) {
-                estadoSalud = "critico";
-              }
-            }
-            if (nombreFallaUpper.includes("MANÓMETRO") || nombreFallaUpper.includes("MANOMETRO") || nombreFallaUpper.includes("PRESIÓN") || nombreFallaUpper.includes("PRESION")) {
-              if (nombrePiezaUpper.includes("MANOMETRO") || nombrePiezaUpper.includes("PRESION")) {
-                estadoSalud = "critico";
-              }
-            }
-            if (nombreFallaUpper.includes("SILENCIADOR")) {
-              if (nombrePiezaUpper.includes("SILENCIADOR")) {
-                estadoSalud = "critico";
-              }
-            }
-            if (nombreFallaUpper.includes("TORNILLO") || nombreFallaUpper.includes("PERNO") || nombreFallaUpper.includes("ANCLAJE")) {
-              if (nombrePiezaUpper.includes("TORNILLO") || nombrePiezaUpper.includes("PERNO") || nombrePiezaUpper.includes("ANCLAJE")) {
-                if (estadoSalud !== "critico") {
-                  estadoSalud = "advertencia";
-                }
-              }
-            }
-          });
+        } else {
+          // B. Respaldo por palabras clave
+          for (const falla of respuestasFallidas) {
+            estadoSalud = peorNivel(estadoSalud, nivelPorPalabras(falla.item.nombre, inst.pieza.nombre));
+          }
         }
       }
 
-      // 2. Sincronización secundaria con la hoja de vida administrativa (por compatibilidad)
-      if (hojaVida) {
-        const nombrePiezaUpper = inst.pieza.nombre.toUpperCase();
-
-        if (hojaVida.solenoideSinRespuesta && (nombrePiezaUpper.includes("SOLENOIDE") || nombrePiezaUpper.includes("BOBINA"))) {
-          estadoSalud = "critico";
-        }
-        if (hojaVida.fugasNeumaticas && (nombrePiezaUpper.includes("MANGUERA") || nombrePiezaUpper.includes("ACOPLE") || nombrePiezaUpper.includes("CONECTOR") || nombrePiezaUpper.includes("TUBO"))) {
-          estadoSalud = "critico";
-        }
-        if (hojaVida.manometroDañado && (nombrePiezaUpper.includes("MANOMETRO") || nombrePiezaUpper.includes("PRESION"))) {
-          estadoSalud = "critico";
-        }
-        if (hojaVida.silenciadorDañado && nombrePiezaUpper.includes("SILENCIADOR")) {
-          estadoSalud = "critico";
-        }
-        if (hojaVida.tornillosSueltos && (nombrePiezaUpper.includes("TORNILLO") || nombrePiezaUpper.includes("PERNO") || nombrePiezaUpper.includes("ANCLAJE"))) {
-          if (estadoSalud !== "critico") {
-            estadoSalud = "advertencia";
-          }
-        }
+      // 2. Fallas del último registro de hoja de vida que siguen sin resolver
+      for (const texto of fallasHojaVida) {
+        estadoSalud = peorNivel(estadoSalud, nivelPorPalabras(texto, inst.pieza.nombre));
       }
 
       return {

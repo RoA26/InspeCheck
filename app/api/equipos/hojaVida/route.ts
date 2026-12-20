@@ -1,174 +1,129 @@
 import prisma from "@/lib/prisma";
 import { equipoIdDeQuery } from "@/lib/params";
+import { esAdmin, getUser, soloAdmin } from "@/lib/auth";
+import {
+  cargarEquipoConPlantilla,
+  datosRegistro,
+  ErrorValidacion,
+  incluirRegistro,
+  registroAJson,
+} from "@/lib/hoja-vida-db";
 import { NextResponse } from "next/server";
 
-// Estas son las claves de los ítems de la hoja de vida que se guardan en la base de datos
-const keys = [
-  "a1", "a2", "a3", "a4", "a5", "a6",
-  "b1", "b2", "b3", "b4", "b5", "b6",
-  "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8",
-  "d1", "d2", "d3"
-];
+/**
+ * Hoja de vida de un equipo.
+ * La estructura (secciones, ítems, mediciones y fallas) viene de la plantilla
+ * del tipo de equipo; cada vez que se llena se guarda un registro con fecha.
+ */
 
-// Función para convertir la hoja de vida de formato de base de datos a formato de frontend
-function toFrontendFormat(hoja: any) {
-  const result: any = {
-    id: hoja.id,
-    equipoId: hoja.equipoId,
-    plant: hoja.planta || "",
-    date: hoja.fecha ? hoja.fecha.toISOString() : null,
-    hrsOperacion: hoja.hrsOperacion ?? null,
-    inspector: hoja.inspector || "",
-    codigoEquipo: hoja.codigoEquipo || "",
-    modelo: hoja.modelo || "",
-    ubicacion: hoja.ubicacion || "",
-    turno: hoja.turno || "",
-    presionSET: hoja.presionSET ?? null,
-    presionREAL: hoja.presionREAL ?? null,
-    tiempoLlenado: hoja.tiempoLlenado ?? null,
-    temperaturaAmb: hoja.temperaturaAmb ?? null,
-    observaciones: hoja.observaciones || "",
-    tecnico: hoja.tecnico || "",
-    firma: hoja.firma || "",
-    hora: hoja.hora ? hoja.hora.toISOString() : null,
-    disparoDebil: hoja.disparoDebil ?? false,
-    presionFueraRango: hoja.presionFueraRango ?? false,
-    fugasNeumaticas: hoja.fugasNeumaticas ?? false,
-    tiempoLlenadoExcesivo: hoja.tiempoLlenadoExcesivo ?? false,
-    solenoideSinRespuesta: hoja.solenoideSinRespuesta ?? false,
-    tornillosSueltos: hoja.tornillosSueltos ?? false,
-    manometroDañado: hoja.manometroDañado ?? false,
-    silenciadorDañado: hoja.silenciadorDañado ?? false,
-  };
+const noAutenticado = () =>
+  NextResponse.json({ message: "Sesión no válida" }, { status: 401 });
 
-  keys.forEach(k => {
-    result[k] = {
-      status: (hoja as any)[`${k}Estado`] || "",
-      observacion: (hoja as any)[`${k}Observacion`] || ""
-    };
-  });
+const errorRespuesta = (accion: string, error: unknown) => {
+  if (error instanceof ErrorValidacion) {
+    return NextResponse.json({ message: error.message }, { status: 400 });
+  }
+  console.error(`Error ${accion} hoja de vida:`, error);
+  return NextResponse.json({ message: `Error al ${accion} la hoja de vida` }, { status: 500 });
+};
 
-  return result;
-}
-
-// Función para convertir la hoja de vida de formato de frontend a formato de base de datos
-function toDbFormat(data: any) {
-  const dbData: any = {
-    planta: data.plant || null,
-    fecha: data.date ? new Date(data.date) : null,
-    hrsOperacion: data.hrsOperacion !== null && data.hrsOperacion !== undefined ? Number(data.hrsOperacion) : null,
-    inspector: data.inspector || null,
-    codigoEquipo: data.codigoEquipo || "",
-    modelo: data.modelo || null,
-    ubicacion: data.ubicacion || null,
-    turno: data.turno || null,
-    presionSET: data.presionSET !== null && data.presionSET !== undefined ? Number(data.presionSET) : null,
-    presionREAL: data.presionREAL !== null && data.presionREAL !== undefined ? Number(data.presionREAL) : null,
-    tiempoLlenado: data.tiempoLlenado !== null && data.tiempoLlenado !== undefined ? Number(data.tiempoLlenado) : null,
-    temperaturaAmb: data.temperaturaAmb !== null && data.temperaturaAmb !== undefined ? Number(data.temperaturaAmb) : null,
-    observaciones: data.observaciones || null,
-    tecnico: data.tecnico || null,
-    firma: data.firma || null,
-    hora: data.hora ? new Date(data.hora) : null,
-    disparoDebil: !!data.disparoDebil,
-    presionFueraRango: !!data.presionFueraRango,
-    fugasNeumaticas: !!data.fugasNeumaticas,
-    tiempoLlenadoExcesivo: !!data.tiempoLlenadoExcesivo,
-    solenoideSinRespuesta: !!data.solenoideSinRespuesta,
-    tornillosSueltos: !!data.tornillosSueltos,
-    manometroDañado: !!data.manometroDañado,
-    silenciadorDañado: !!data.silenciadorDañado,
-  };
-
-  keys.forEach(k => {
-    const item = data[k] || {};
-    dbData[`${k}Estado`] = item.status && item.status !== "" ? item.status : null;
-    dbData[`${k}Observacion`] = item.observacion || null;
-  });
-
-  return dbData;
-}
-
-// GET /api/equipos/hojaVida?equipoId=1
+// GET /api/equipos/hojaVida?equipoId=1 → equipo, plantilla del tipo y registros (más reciente primero)
 export async function GET(request: Request) {
   try {
-    const url = new URL(request.url);
-    const equipoIdParam = equipoIdDeQuery(url.searchParams);
-    if (!equipoIdParam) {
-      return NextResponse.json({ message: "equipoId query param is required" }, { status: 400 });
+    const equipoId = Number(equipoIdDeQuery(new URL(request.url).searchParams));
+    if (!equipoId) {
+      return NextResponse.json({ message: "equipoId es requerido" }, { status: 400 });
     }
-    const equipoId = Number(equipoIdParam);
-    
-    let hoja = await prisma.hojaVidaEquipo.findUnique({
+    const datos = await cargarEquipoConPlantilla(equipoId);
+    if (!datos) {
+      return NextResponse.json({ message: "Equipo no encontrado" }, { status: 404 });
+    }
+    const registros = await prisma.hojaVidaRegistro.findMany({
       where: { equipoId },
+      orderBy: [{ fecha: "desc" }, { createdAt: "desc" }],
+      include: incluirRegistro,
     });
-    
-    // Si no existe, la creamos prellenada con los datos básicos del cañón
-    if (!hoja) {
-      const equipo = await prisma.equipo.findUnique({
-        where: { id: equipoId },
-        include: { modelo: true, ubicacion: true }
-      });
-      if (!equipo) {
-        return NextResponse.json({ message: "Cañón no encontrado" }, { status: 404 });
-      }
-      hoja = await prisma.hojaVidaEquipo.create({
-        data: {
-          equipoId,
-          codigoEquipo: equipo.codigo,
-          modelo: equipo.modelo.nombre,
-          ubicacion: equipo.ubicacion.nombre,
-          planta: "Planta Principal",
-          fecha: new Date(),
-        }
-      });
-    }
-    
-    return NextResponse.json(toFrontendFormat(hoja));
-  } catch (error: any) {
-    console.error("Error GET hojaVida:", error);
-    return NextResponse.json({ message: "Error al obtener hoja de vida: " + error.message }, { status: 500 });
+    return NextResponse.json({ ...datos, registros: registros.map(registroAJson) });
+  } catch (error) {
+    return errorRespuesta("obtener", error);
   }
 }
 
-// Funcion para manejar la solicitud POST de creación de hoja de vida
+// POST /api/equipos/hojaVida → nuevo registro para el equipo
 export async function POST(request: Request) {
   try {
-    const data = await request.json();
-    const { equipoId } = data;
+    if (!(await getUser())) return noAutenticado();
+    const body = await request.json();
+    const equipoId = Number(body.equipoId ?? body.canonId);
     if (!equipoId) {
-      return NextResponse.json({ message: "equipoId is required" }, { status: 400 });
+      return NextResponse.json({ message: "equipoId es requerido" }, { status: 400 });
     }
-    const dbData = toDbFormat(data);
-    const hoja = await prisma.hojaVidaEquipo.create({
+    const datos = await cargarEquipoConPlantilla(equipoId);
+    if (!datos) {
+      return NextResponse.json({ message: "Equipo no encontrado" }, { status: 404 });
+    }
+    if (!datos.plantilla) {
+      return NextResponse.json(
+        { message: `El tipo "${datos.equipo.tipoEquipo.nombre}" no tiene hoja de vida configurada` },
+        { status: 409 }
+      );
+    }
+    const registro = await prisma.hojaVidaRegistro.create({
       data: {
-        equipoId: Number(equipoId),
-        ...dbData,
+        equipoId,
+        // Datos del equipo al momento del registro, para el historial
+        codigoEquipo: datos.equipo.codigo,
+        modelo: datos.equipo.modelo,
+        ubicacion: datos.equipo.ubicacion,
+        ...datosRegistro(body, datos.plantilla),
       },
+      include: incluirRegistro,
     });
-    return NextResponse.json(toFrontendFormat(hoja), { status: 201 });
-  } catch (error: any) {
-    console.error("Error POST hojaVida:", error);
-    return NextResponse.json({ message: "Error al crear hoja de vida: " + error.message }, { status: 500 });
+    return NextResponse.json(registroAJson(registro), { status: 201 });
+  } catch (error) {
+    return errorRespuesta("crear", error);
   }
 }
 
-// Actualizar la hoja de vida existente para un cañón específico
+// PUT /api/equipos/hojaVida → corrige un registro existente (body.id)
 export async function PUT(request: Request) {
   try {
-    const data = await request.json();
-    const { equipoId, ...rest } = data;
-    if (!equipoId) {
-      return NextResponse.json({ message: "equipoId is required" }, { status: 400 });
+    if (!(await getUser())) return noAutenticado();
+    const body = await request.json();
+    const id = Number(body.id);
+    const existente = id ? await prisma.hojaVidaRegistro.findUnique({ where: { id } }) : null;
+    if (!existente) {
+      return NextResponse.json({ message: "Registro no encontrado" }, { status: 404 });
     }
-    const dbData = toDbFormat(data);
-    const hoja = await prisma.hojaVidaEquipo.update({
-      where: { equipoId: Number(equipoId) },
-      data: dbData,
+    const datos = await cargarEquipoConPlantilla(existente.equipoId);
+    if (!datos?.plantilla) {
+      return NextResponse.json({ message: "El tipo de equipo no tiene hoja de vida" }, { status: 409 });
+    }
+    const data = datosRegistro(body, datos.plantilla);
+    const registro = await prisma.$transaction(async (tx) => {
+      await tx.hojaVidaRegistroItem.deleteMany({ where: { registroId: id } });
+      await tx.hojaVidaRegistroCampo.deleteMany({ where: { registroId: id } });
+      await tx.hojaVidaRegistroFalla.deleteMany({ where: { registroId: id } });
+      return tx.hojaVidaRegistro.update({ where: { id }, data, include: incluirRegistro });
     });
-    return NextResponse.json(toFrontendFormat(hoja));
-  } catch (error: any) {
-    console.error("Error PUT hojaVida:", error);
-    return NextResponse.json({ message: "Error al actualizar hoja de vida: " + error.message }, { status: 500 });
+    return NextResponse.json(registroAJson(registro));
+  } catch (error) {
+    return errorRespuesta("actualizar", error);
+  }
+}
+
+// DELETE /api/equipos/hojaVida?id=1 → elimina un registro (solo administrador)
+export async function DELETE(request: Request) {
+  try {
+    if (!(await esAdmin())) return soloAdmin();
+    const id = Number(new URL(request.url).searchParams.get("id"));
+    const existente = id ? await prisma.hojaVidaRegistro.findUnique({ where: { id } }) : null;
+    if (!existente) {
+      return NextResponse.json({ message: "Registro no encontrado" }, { status: 404 });
+    }
+    await prisma.hojaVidaRegistro.delete({ where: { id } });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return errorRespuesta("eliminar", error);
   }
 }
