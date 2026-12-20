@@ -1,4 +1,4 @@
-# SIGIC — Deploy con Docker + GHCR
+# InspeCheck — Deploy con Docker + GHCR
 
 > [!IMPORTANT]
 > **Seguridad y Configuración de la VPS:**

@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "SIGIC",
-    short_name: "SIGIC",
-    description: "Sistema Integral de Gestión de Cañones",
+    name: "InspeCheck",
+    short_name: "InspeCheck",
+    description: "Sistema de inspección y gestión de equipos",
     start_url: "/",
     scope: "/",
     display: "standalone",

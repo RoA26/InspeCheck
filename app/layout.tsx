@@ -23,8 +23,8 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "SIGIC - Sistema Integral de Gestión de Cañones",
-  description: "Sistema Integral de Gestión de Cañones",
+  title: "InspeCheck - Inspección y gestión de equipos",
+  description: "Sistema de inspección y gestión de equipos",
 };
 
 export default function RootLayout({
