@@ -7,8 +7,16 @@ import { hashPassword } from "../lib/password";
  * - No borra datos: se puede ejecutar en cada despliegue sin riesgo.
  * - Crea los usuarios iniciales solo si no existen, con las claves del .env
  *   (SEED_ADMIN_PASSWORD, SEED_USUARIO_PASSWORD, SEED_INGENIERO_PASSWORD).
+ * - Si no hay ningún tipo de equipo, crea uno genérico ("Equipo general")
+ *   para poder registrar equipos desde el primer día.
  * - Con SEED_DEMO=1 crea además datos de ejemplo, solo si no hay ubicaciones.
  */
+
+const TIPO_GENERICO = {
+  nombre: "Equipo general",
+  descripcion: "Tipo genérico para empezar. Renómbralo o crea los tuyos en Configuración.",
+  icono: "cog",
+};
 
 const USUARIOS_INICIALES = [
   { user: "admin", role: "admin", variable: "SEED_ADMIN_PASSWORD" },
@@ -37,7 +45,15 @@ async function sembrarUsuarios() {
   }
 }
 
-async function sembrarDemo() {
+async function sembrarTipoGenerico() {
+  const existente = await prisma.tipoEquipo.findFirst({ orderBy: { id: "asc" } });
+  if (existente) return existente;
+  const tipo = await prisma.tipoEquipo.create({ data: TIPO_GENERICO });
+  console.log(`Tipo de equipo "${tipo.nombre}" creado.`);
+  return tipo;
+}
+
+async function sembrarDemo(tipoEquipoId: number) {
   if ((await prisma.ubicaciones.count()) > 0) {
     console.log("Ya hay ubicaciones: se omiten los datos de ejemplo.");
     return;
@@ -51,28 +67,32 @@ async function sembrarDemo() {
     )
   );
 
-  const destroyer = await prisma.modelos.create({
-    data: { nombre: "DESTROY", descripcion: "Modelo de ejemplo con despiece" },
-  });
-  const xhv = await prisma.modelos.create({
-    data: { nombre: "XHV", descripcion: "Modelo de ejemplo" },
-  });
+  const [modeloA, modeloB] = await Promise.all(
+    ["Modelo A", "Modelo B"].map((nombre) =>
+      prisma.modelos.upsert({
+        where: { tipoEquipoId_nombre: { tipoEquipoId, nombre } },
+        update: {},
+        create: { nombre, tipoEquipoId, descripcion: "Modelo de ejemplo" },
+      })
+    )
+  );
 
   const equipos = [
-    { codigo: "EQ-001", modelo: destroyer, ubicacion: norte },
-    { codigo: "EQ-002", modelo: xhv, ubicacion: norte },
-    { codigo: "EQ-003", modelo: destroyer, ubicacion: sur },
-    { codigo: "EQ-004", modelo: xhv, ubicacion: sur },
+    { codigo: "EQ-001", modelo: modeloA, ubicacion: norte },
+    { codigo: "EQ-002", modelo: modeloB, ubicacion: norte },
+    { codigo: "EQ-003", modelo: modeloA, ubicacion: sur },
+    { codigo: "EQ-004", modelo: modeloB, ubicacion: sur },
   ];
 
   const ordenPorUbicacion = new Map<number, number>();
   for (const { codigo, modelo, ubicacion } of equipos) {
     const orden = (ordenPorUbicacion.get(ubicacion.id) ?? 0) + 1;
     ordenPorUbicacion.set(ubicacion.id, orden);
-    await prisma.canones.create({
+    await prisma.equipo.create({
       data: {
         codigo,
         serie: `SR-${codigo}`,
+        tipoEquipoId,
         modeloId: modelo.id,
         ubicacionId: ubicacion.id,
         descripcion: `Equipo de ejemplo ${modelo.nombre} en ${ubicacion.nombre}`,
@@ -86,7 +106,8 @@ async function sembrarDemo() {
 async function main() {
   console.log("Iniciando la semilla de InspeCheck...");
   await sembrarUsuarios();
-  if (process.env.SEED_DEMO === "1") await sembrarDemo();
+  const tipo = await sembrarTipoGenerico();
+  if (process.env.SEED_DEMO === "1") await sembrarDemo(tipo.id);
   console.log("Semilla finalizada.");
 }
 
