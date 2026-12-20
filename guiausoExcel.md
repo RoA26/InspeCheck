@@ -42,6 +42,8 @@ En lugar de construir el diseño del Excel desde cero mediante código (lo cual 
 5. Se aplica la lógica de paginación o color condicional según los datos.
 6. Se genera un buffer en memoria (`workbook.xlsx.writeBuffer()`) y se envía al navegador como una descarga binaria.
 
+**Excepción: la hoja de vida.** Su estructura (secciones, ítems, mediciones y fallas) depende de la plantilla configurada para cada tipo de equipo, así que no puede vivir en celdas fijas. Su Excel se genera desde cero con ExcelJS (`addWorksheet`, `addRow`, `mergeCells`) usando los colores de la marca: una hoja con el registro elegido y otra con el historial del equipo.
+
 ---
 
 ## 3. Estructura del Proyecto y Archivos Clave
@@ -49,21 +51,21 @@ En lugar de construir el diseño del Excel desde cero mediante código (lo cual 
 ```
 my-app/
 ├── templates/                                # 📁 Plantillas Excel base oficiales
-│   ├── formato_inspeccion.xlsx               # Plantilla para checklist diario
-│   └── HojaVidaCanon.xlsx                    # Plantilla para hoja de vida de cañón
+│   └── formato_inspeccion.xlsx               # Plantilla para checklist diario
 ├── lib/
 │   ├── prisma.ts                             # Cliente singleton de base de datos
-│   └── generarExcelJornada.ts                # Helper modular para armar el workbook
+│   ├── generarExcelJornada.ts                # Helper modular para armar el workbook
+│   └── hoja-vida-db.ts                       # Carga de plantilla y registros de hoja de vida
 ├── app/
 │   ├── api/
 │   │   ├── reportes/inspeccion/[id]/excel/
 │   │   │   └── route.ts                      # Route Handler HTTP GET (Exportación Jornada)
-│   │   └── canones/hojaVida/excel/
-│   │       └── route.ts                      # Route Handler HTTP GET (Exportación Hoja de Vida)
+│   │   └── equipos/hojaVida/excel/
+│   │       └── route.ts                      # GET ?equipoId=&registroId= (Hoja de Vida, generada sin plantilla)
 │   └── components/
 │       ├── reportes/
 │       │   └── Impresion.tsx                 # Botón y trigger de descarga en el frontend
-│       └── canon/
+│       └── equipo/
 │           └── hojaVida.tsx                  # Botón y trigger para Hoja de Vida
 ```
 
@@ -83,7 +85,7 @@ sequenceDiagram
 
     Usuario->>Componente: Clic en "Exportar Excel"
     Componente->>API: fetch('/api/reportes/inspeccion/123/excel')
-    API->>DB: Consulta datos (jornada, inspecciones, canones, respuestas)
+    API->>DB: Consulta datos (jornada, inspecciones, equipos, respuestas)
     DB-->>API: Retorna registros
     API->>FS: Verifica y lee plantilla (readFile)
     FS-->>ExcelJS: Carga Workbook
@@ -196,7 +198,7 @@ const descargarExcel = async (id: number) => {
 ## 6. Técnicas Avanzadas Implementadas
 
 ### Paginación y Clonación Profunda de Hojas
-Cuando un reporte tiene más filas de las que caben en una página de la plantilla (por ejemplo, más de 17 cañones por hoja), se clona la hoja base preservando:
+Cuando un reporte tiene más filas de las que caben en una página de la plantilla (por ejemplo, más de 17 equipos por hoja), se clona la hoja base preservando:
 1. **Dimensiones de vista y configuración de página** (`views`, `properties`, `pageSetup`).
 2. **Alturas exactas de cada fila** (`row.height`).
 3. **Celdas combinadas (Merges)** (`baseSheet.model.merges`).
