@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
 import { BRAND } from "@/lib/brand";
+import { Logo, Wordmark } from "@/app/components/Logo";
 
 export default function LoginPage() {
   //Los datos para zustand
@@ -61,19 +62,17 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-white md:bg-gray-100 p-6 md:p-4">
-      <div className="w-full max-w-sm rounded-none md:rounded-2xl bg-white p-0 md:p-8 shadow-none md:shadow-xl border-0 md:border md:border-gray-200 flex flex-col justify-center">
+    <div className="flex min-h-screen items-center justify-center bg-white md:bg-graphite-950 md:bg-[radial-gradient(circle_at_30%_20%,rgba(139,195,74,0.14),transparent_55%)] p-6 md:p-4">
+      <div className="w-full max-w-sm rounded-none md:rounded-3xl bg-white p-0 md:p-9 shadow-none md:shadow-2xl md:shadow-black/40 flex flex-col justify-center">
         {/* Cabecera / Logo */}
         <div className="text-center mb-8">
-          <div className="inline-flex text-white p-3 rounded-2xl shadow-md mb-3">
-            <img
-              src="/launchericon-512x512.png"
-              alt="Logo"
-              className="w-22 h-22 mx-auto"
-            />
+          <div className="inline-flex mb-4">
+            <Logo size={72} variante="app" className="shadow-lg shadow-graphite-950/20 rounded-[16px]" />
           </div>
-          <h2 className="text-2xl font-bold text-gray-800">{BRAND.nombre}</h2>
-          <p className="text-xs text-gray-400 mt-1.5 md:hidden">
+          <h2 className="text-2xl text-gray-900">
+            <Wordmark />
+          </h2>
+          <p className="text-xs text-gray-500 mt-1.5">
             {BRAND.descripcion}
           </p>
         </div>
@@ -96,7 +95,7 @@ export default function LoginPage() {
               onChange={(e) => setUsername(e.target.value)}
               placeholder="Ingresa usuario"
               disabled={loading}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-[16px] md:text-sm"
+              className="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent text-[16px] md:text-sm"
               required
             />
           </div>
@@ -112,7 +111,7 @@ export default function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Ingresa contraseña"
               disabled={loading}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-[16px] md:text-sm"
+              className="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent text-[16px] md:text-sm"
               required
             />
           </div>
@@ -121,7 +120,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg shadow text-sm transition-colors disabled:bg-blue-400 cursor-pointer"
+            className="w-full py-2.5 px-4 bg-brand hover:bg-brand-500 text-brand-ink font-semibold rounded-xl shadow-md shadow-brand/30 text-sm transition-colors disabled:opacity-60 cursor-pointer"
           >
             {loading ? "Cargando..." : "Ingresar"}
           </button>
