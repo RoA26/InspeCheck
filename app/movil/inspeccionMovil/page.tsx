@@ -27,7 +27,7 @@ type ChecklistItem = {
   obligatorio: boolean;
 };
 
-type Canon = {
+type Equipo = {
   id: number;
   codigo: string;
   serie: string | null;
@@ -69,18 +69,18 @@ export default function InspeccionMovilPage() {
   const [ubicacionSeleccionada, setUbicacionSeleccionada] = useState<string>("");
   const [jornada, setJornada] = useState<Jornada | null>(null);
 
-  const [canones, setCanones] = useState<Canon[]>([]);
+  const [equipos, setEquipos] = useState<Equipo[]>([]);
   const [checklist, setChecklist] = useState<ChecklistItem[]>([]);
-  const [canonActualIdx, setCanonActualIdx] = useState<number>(0);
+  const [equipoActualIdx, setEquipoActualIdx] = useState<number>(0);
 
-  // Formulario del cañón actual
+  // Formulario del equipo actual
   const [respuestas, setRespuestas] = useState<Record<number, RespuestaForm>>({});
-  const [observacionCanon, setObservacionCanon] = useState<string>("");
+  const [observacionEquipo, setObservacionEquipo] = useState<string>("");
 
   // Cierre de jornada
   const [observacionGeneral, setObservacionGeneral] = useState<string>("");
 
-  // Buscador de Cañones
+  // Buscador de Equipos
   const [mostrarBuscador, setMostrarBuscador] = useState(false);
   const [terminoBusqueda, setTerminoBusqueda] = useState("");
   const [inspeccionados, setInspeccionados] = useState<Set<number>>(new Set());
@@ -125,24 +125,24 @@ export default function InspeccionMovilPage() {
     }
   }, [authId, router]);
 
-  // Desplazar al inicio de la página al cambiar de cañón
+  // Desplazar al inicio de la página al cambiar de equipo
   useEffect(() => {
     if (topRef.current) {
       topRef.current.scrollIntoView({ behavior: "smooth" });
     }
-  }, [canonActualIdx]);
+  }, [equipoActualIdx]);
 
   const cargarJornadaDatos = async (jornadaId: number, ubId: number) => {
     setCargando(true);
     setMensajeError("");
     try {
-      const resCan = await fetch("/api/canones");
+      const resCan = await fetch("/api/equipos");
       const dataCan = await resCan.json();
-      const listadoCanones = (dataCan.canones || dataCan || [])
+      const listadoEquipos = (dataCan.equipos || dataCan || [])
         .filter((c: any) => c.ubicacionId === ubId && c.estado.toLowerCase() !== "inactivo")
         .sort((a: any, b: any) => a.orden - b.orden);
 
-      setCanones(listadoCanones);
+      setEquipos(listadoEquipos);
 
       const resCheck = await fetch(`/api/ubicacion-checklist?ubicacionId=${ubId}`);
       const dataCheck = await resCheck.json();
@@ -152,40 +152,40 @@ export default function InspeccionMovilPage() {
 
       const resInspList = await fetch(`/api/inspecciones?jornadaId=${jornadaId}`);
       const dataInspList = await resInspList.json();
-      const answeredSet = new Set<number>((dataInspList || []).map((ins: any) => ins.canonId));
+      const answeredSet = new Set<number>((dataInspList || []).map((ins: any) => ins.equipoId));
       setInspeccionados(answeredSet);
 
-      let primerIndiceNoRespondido = listadoCanones.findIndex((c: any) => !answeredSet.has(c.id));
+      let primerIndiceNoRespondido = listadoEquipos.findIndex((c: any) => !answeredSet.has(c.id));
       if (primerIndiceNoRespondido === -1) {
-        primerIndiceNoRespondido = listadoCanones.length;
+        primerIndiceNoRespondido = listadoEquipos.length;
       }
 
-      setCanonActualIdx(primerIndiceNoRespondido);
+      setEquipoActualIdx(primerIndiceNoRespondido);
 
-      if (primerIndiceNoRespondido >= listadoCanones.length && listadoCanones.length > 0) {
+      if (primerIndiceNoRespondido >= listadoEquipos.length && listadoEquipos.length > 0) {
         setPaso("cierre");
       } else {
         setPaso("inspeccionando");
       }
     } catch {
-      setMensajeError("Error al cargar los cañones y checklist.");
+      setMensajeError("Error al cargar los equipos y checklist.");
     } finally {
       setCargando(false);
     }
   };
 
   useEffect(() => {
-    const cargarRespuestasCanon = async () => {
-      if (!jornada || !canones[canonActualIdx]) return;
+    const cargarRespuestasEquipo = async () => {
+      if (!jornada || !equipos[equipoActualIdx]) return;
       setCargando(true);
       setMensajeError("");
       try {
-        const canonId = canones[canonActualIdx].id;
-        const res = await fetch(`/api/inspecciones?jornadaId=${jornada.id}&canonId=${canonId}`);
+        const equipoId = equipos[equipoActualIdx].id;
+        const res = await fetch(`/api/inspecciones?jornadaId=${jornada.id}&equipoId=${equipoId}`);
         const data = await res.json();
 
         if (data) {
-          setObservacionCanon(data.observacion || "");
+          setObservacionEquipo(data.observacion || "");
           const mapaRespuestas: Record<number, RespuestaForm> = {};
           data.respuestas.forEach((r: any) => {
             mapaRespuestas[r.itemId] = {
@@ -196,7 +196,7 @@ export default function InspeccionMovilPage() {
           });
           setRespuestas(mapaRespuestas);
         } else {
-          setObservacionCanon("");
+          setObservacionEquipo("");
           setRespuestas({});
         }
       } catch {
@@ -206,10 +206,10 @@ export default function InspeccionMovilPage() {
       }
     };
 
-    if (paso === "inspeccionando" && canones.length > 0) {
-      void cargarRespuestasCanon();
+    if (paso === "inspeccionando" && equipos.length > 0) {
+      void cargarRespuestasEquipo();
     }
-  }, [canonActualIdx, paso, canones, jornada]);
+  }, [equipoActualIdx, paso, equipos, jornada]);
 
   const iniciarJornada = async () => {
     if (!authId || !ubicacionSeleccionada) return;
@@ -239,8 +239,8 @@ export default function InspeccionMovilPage() {
     }
   };
 
-  const guardarInspeccionCanon = async () => {
-    if (!jornada || !canones[canonActualIdx]) return;
+  const guardarInspeccionEquipo = async () => {
+    if (!jornada || !equipos[equipoActualIdx]) return;
 
     const incompletas = checklist.filter((item) => {
       const resp = respuestas[item.id];
@@ -258,11 +258,11 @@ export default function InspeccionMovilPage() {
     setMensajeError("");
 
     try {
-      const canonId = canones[canonActualIdx].id;
+      const equipoId = equipos[equipoActualIdx].id;
       const payload = {
         jornadaId: jornada.id,
-        canonId,
-        observacion: observacionCanon,
+        equipoId,
+        observacion: observacionEquipo,
         respuestas: checklist.map((item) => ({
           itemId: item.id,
           estado: respuestas[item.id]?.estado || "",
@@ -283,12 +283,12 @@ export default function InspeccionMovilPage() {
 
       setInspeccionados((prev) => {
         const next = new Set(prev);
-        next.add(canonId);
+        next.add(equipoId);
         return next;
       });
 
-      if (canonActualIdx < canones.length - 1) {
-        setCanonActualIdx((idx) => idx + 1);
+      if (equipoActualIdx < equipos.length - 1) {
+        setEquipoActualIdx((idx) => idx + 1);
       } else {
         setPaso("cierre");
       }
@@ -329,11 +329,11 @@ export default function InspeccionMovilPage() {
 
   const reiniciarFlujo = () => {
     setJornada(null);
-    setCanones([]);
+    setEquipos([]);
     setChecklist([]);
-    setCanonActualIdx(0);
+    setEquipoActualIdx(0);
     setRespuestas({});
-    setObservacionCanon("");
+    setObservacionEquipo("");
     setObservacionGeneral("");
     setPaso("inicio");
   };
@@ -412,7 +412,7 @@ export default function InspeccionMovilPage() {
 
         <span className="text-base font-extrabold text-slate-900">
           {paso === "inspeccionando" 
-            ? `Cañón ${canonActualIdx + 1}/${canones.length}` 
+            ? `Equipo ${equipoActualIdx + 1}/${equipos.length}` 
             : paso === "cierre" 
               ? "Cierre de Jornada" 
               : "Inspección"}
@@ -437,7 +437,7 @@ export default function InspeccionMovilPage() {
 
         {cargando && paso === "inicio" && (
           <div className="flex flex-col items-center justify-center py-12 text-slate-400">
-            <ClipboardList size={40} className="animate-pulse text-blue-500 mb-2" />
+            <ClipboardList size={40} className="animate-pulse text-brand-500 mb-2" />
             <p className="text-sm font-semibold">Cargando datos...</p>
           </div>
         )}
@@ -445,14 +445,14 @@ export default function InspeccionMovilPage() {
         {/* PASO 1: SELECCIONAR UBICACIÓN */}
         {!cargando && paso === "inicio" && (
           <div className="bg-white rounded-xl border border-slate-100 p-5 shadow-xs space-y-4 text-center">
-            <div className="w-12 h-12 bg-blue-50 rounded-full flex items-center justify-center mx-auto text-blue-600 border border-blue-100">
+            <div className="w-12 h-12 bg-brand-50 rounded-full flex items-center justify-center mx-auto text-brand-600 border border-brand-100">
               <MapPin size={24} />
             </div>
 
             <div className="space-y-1">
               <h3 className="text-lg font-extrabold text-slate-900">Iniciar Recorrido</h3>
               <p className="text-sm text-slate-500 leading-relaxed">
-                Selecciona la ubicación de trabajo para cargar los cañones correspondientes.
+                Selecciona la ubicación de trabajo para cargar los equipos correspondientes.
               </p>
             </div>
 
@@ -460,7 +460,7 @@ export default function InspeccionMovilPage() {
               <select
                 value={ubicacionSeleccionada}
                 onChange={(e) => setUbicacionSeleccionada(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-[16px] md:text-sm font-semibold text-slate-700"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-[16px] md:text-sm font-semibold text-slate-700"
               >
                 {ubicaciones.map((u) => (
                   <option key={u.id} value={u.id}>
@@ -471,7 +471,7 @@ export default function InspeccionMovilPage() {
 
               <button
                 onClick={iniciarJornada}
-                className="w-full flex items-center justify-center gap-2 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-xs transition-all text-sm"
+                className="w-full flex items-center justify-center gap-2 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-xs transition-all text-sm"
               >
                 <Play size={16} />
                 <span>Comenzar</span>
@@ -480,8 +480,8 @@ export default function InspeccionMovilPage() {
           </div>
         )}
 
-        {/* PASO 2: INSPECCIONANDO CAÑONES */}
-        {!cargando && paso === "inspeccionando" && canones.length > 0 && (
+        {/* PASO 2: INSPECCIONANDO EQUIPOS */}
+        {!cargando && paso === "inspeccionando" && equipos.length > 0 && (
           <div className="space-y-4">
              {/* Información y Progreso de la Jornada */}
             <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-xs space-y-3.5">
@@ -494,13 +494,13 @@ export default function InspeccionMovilPage() {
                 <div className="flex justify-between items-center">
                   <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Progreso</span>
                   <span className="text-base font-extrabold text-slate-700">
-                    {canonActualIdx + 1} de {canones.length} cañones
+                    {equipoActualIdx + 1} de {equipos.length} equipos
                   </span>
                 </div>
                 <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
                   <div
-                    className="bg-blue-600 h-full rounded-full transition-all duration-300"
-                    style={{ width: `${((canonActualIdx + 1) / canones.length) * 100}%` }}
+                    className="bg-brand-600 h-full rounded-full transition-all duration-300"
+                    style={{ width: `${((equipoActualIdx + 1) / equipos.length) * 100}%` }}
                   />
                 </div>
               </div>
@@ -509,10 +509,10 @@ export default function InspeccionMovilPage() {
             <div className="sticky top-[48px] z-20 bg-white/95 backdrop-blur-xs p-4 rounded-xl border border-slate-100 shadow-sm space-y-2.5">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Inspeccionando Cañón</span>
+                  <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Inspeccionando Equipo</span>
                   <div className="flex items-center gap-1.5 mt-0.5">
-                    <h3 className="text-3xl font-black text-blue-600 tracking-tight">
-                      {canones[canonActualIdx].codigo}
+                    <h3 className="text-3xl font-black text-brand-600 tracking-tight">
+                      {equipos[equipoActualIdx].codigo}
                     </h3>
                     <button
                       type="button"
@@ -520,8 +520,8 @@ export default function InspeccionMovilPage() {
                         setTerminoBusqueda("");
                         setMostrarBuscador(true);
                       }}
-                      className="p-1 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-blue-600 transition-colors flex items-center justify-center"
-                      title="Buscar cañón"
+                      className="p-1 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-brand-600 transition-colors flex items-center justify-center"
+                      title="Buscar equipo"
                     >
                       <Search size={16} />
                     </button>
@@ -529,21 +529,21 @@ export default function InspeccionMovilPage() {
                 </div>
                 <div className="text-right">
                   <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Modelo</span>
-                  <span className="font-extrabold text-slate-800 text-base">{canones[canonActualIdx].modelo.nombre}</span>
+                  <span className="font-extrabold text-slate-800 text-base">{equipos[equipoActualIdx].modelo.nombre}</span>
                 </div>
               </div>
 
-              {canones[canonActualIdx].serie && (
+              {equipos[equipoActualIdx].serie && (
                 <div className="border-t border-slate-50 pt-2 flex justify-between text-sm">
                   <span className="text-slate-400 font-semibold">Nro. Serie:</span>
-                  <span className="font-bold text-slate-700">{canones[canonActualIdx].serie}</span>
+                  <span className="font-bold text-slate-700">{equipos[equipoActualIdx].serie}</span>
                 </div>
               )}
               {/* 
-              Descripcion de los cañones en el movil
-              {canones[canonActualIdx].descripcion && (
+              Descripcion de los equipos en el movil
+              {equipos[equipoActualIdx].descripcion && (
                 <p className="border-t border-slate-50 pt-2 text-xs text-slate-500 leading-normal line-clamp-2">
-                  {canones[canonActualIdx].descripcion}
+                  {equipos[equipoActualIdx].descripcion}
                 </p>
               )}
               */}
@@ -564,7 +564,7 @@ export default function InspeccionMovilPage() {
                     <div key={item.id} className="bg-white rounded-xl border border-slate-100 shadow-xs p-4 space-y-3.5">
                       {/* Título de la Pregunta */}
                       <div className="flex gap-2">
-                        <span className="text-sm font-bold text-blue-600 bg-blue-50 w-7 h-7 rounded-md flex items-center justify-center border border-blue-100 shrink-0 mt-0.5">
+                        <span className="text-sm font-bold text-brand-600 bg-brand-50 w-7 h-7 rounded-md flex items-center justify-center border border-brand-100 shrink-0 mt-0.5">
                           {index + 1}
                         </span>
                         <div className="min-w-0">
@@ -662,7 +662,7 @@ export default function InspeccionMovilPage() {
                             value={resp?.observacion || ""}
                             onChange={(e) => handleObservacionItem(item.id, e.target.value)}
                             placeholder="Escribe la respuesta..."
-                            className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-[16px] md:text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all"
+                            className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-[16px] md:text-sm focus:outline-none focus:ring-1 focus:ring-brand-500 focus:border-brand-500 transition-all"
                           />
                         )}
 
@@ -678,7 +678,7 @@ export default function InspeccionMovilPage() {
                               target.style.height = "auto";
                               target.style.height = target.scrollHeight + "px";
                             }}
-                            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-[16px] md:text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all resize-none overflow-hidden"
+                            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-[16px] md:text-sm focus:outline-none focus:ring-1 focus:ring-brand-500 focus:border-brand-500 transition-all resize-none overflow-hidden"
                           />
                         )}
                       </div>
@@ -688,23 +688,23 @@ export default function InspeccionMovilPage() {
               )}
             </div>
 
-            {/* Observaciones generales del cañón */}
+            {/* Observaciones generales del equipo */}
             <div className="bg-white p-3.5 rounded-xl border border-slate-100 shadow-xs space-y-2">
-              <label className="text-sm font-extrabold text-slate-700 uppercase tracking-wider block">Notas del Cañón:</label>
+              <label className="text-sm font-extrabold text-slate-700 uppercase tracking-wider block">Notas del Equipo:</label>
               <textarea
-                value={observacionCanon}
-                onChange={(e) => setObservacionCanon(e.target.value)}
-                placeholder="Comentarios adicionales acerca de este cañón..."
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-[16px] md:text-xs min-h-[60px]"
+                value={observacionEquipo}
+                onChange={(e) => setObservacionEquipo(e.target.value)}
+                placeholder="Comentarios adicionales acerca de este equipo..."
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-brand-500 focus:border-brand-500 text-[16px] md:text-xs min-h-[60px]"
               />
             </div>
 
-            {/* Botones de Control de Cañón */}
+            {/* Botones de Control de Equipo */}
             <div className="flex justify-between gap-4 pt-2">
               <button
                 type="button"
-                disabled={canonActualIdx === 0}
-                onClick={() => setCanonActualIdx((idx) => Math.max(0, idx - 1))}
+                disabled={equipoActualIdx === 0}
+                onClick={() => setEquipoActualIdx((idx) => Math.max(0, idx - 1))}
                 className="flex items-center gap-1.5 px-4 py-2.5 bg-white border border-slate-200 text-slate-600 rounded-xl text-sm font-extrabold hover:bg-slate-50 transition-colors disabled:opacity-40"
               >
                 <ChevronLeft size={16} />
@@ -713,11 +713,11 @@ export default function InspeccionMovilPage() {
 
               <button
                 type="button"
-                onClick={guardarInspeccionCanon}
+                onClick={guardarInspeccionEquipo}
                 disabled={guardando}
-                className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-xs transition-colors"
+                className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-sm font-bold shadow-xs transition-colors"
               >
-                <span>{guardando ? "Guardando..." : canonActualIdx === canones.length - 1 ? "Terminar" : "Siguiente Cañón"}</span>
+                <span>{guardando ? "Guardando..." : equipoActualIdx === equipos.length - 1 ? "Terminar" : "Siguiente Equipo"}</span>
                 <ChevronRight size={16} />
               </button>
             </div>
@@ -727,7 +727,7 @@ export default function InspeccionMovilPage() {
         {/* PASO 3: CIERRE DE LA JORNADA */}
         {!cargando && paso === "cierre" && (
           <div className="bg-white rounded-xl border border-slate-100 p-5 shadow-xs space-y-4">
-            <div className="w-12 h-12 bg-blue-50 rounded-full flex items-center justify-center mx-auto text-blue-600 border border-blue-100">
+            <div className="w-12 h-12 bg-brand-50 rounded-full flex items-center justify-center mx-auto text-brand-600 border border-brand-100">
               <CheckCircle size={24} />
             </div>
 
@@ -743,13 +743,13 @@ export default function InspeccionMovilPage() {
                 value={observacionGeneral}
                 onChange={(e) => setObservacionGeneral(e.target.value)}
                 placeholder="Observaciones o notas generales de la jornada..."
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-[16px] md:text-xs min-h-[80px]"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-[16px] md:text-xs min-h-[80px]"
               />
 
               <button
                 onClick={finalizarJornada}
                 disabled={guardando}
-                className="w-full flex items-center justify-center gap-2 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-xs transition-all text-sm disabled:opacity-70"
+                className="w-full flex items-center justify-center gap-2 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-xs transition-all text-sm disabled:opacity-70"
               >
                 <span>{guardando ? "Guardando..." : "Finalizar Jornada"}</span>
               </button>
@@ -773,7 +773,7 @@ export default function InspeccionMovilPage() {
 
             <button
               onClick={reiniciarFlujo}
-              className="w-full flex items-center justify-center gap-2 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-xs transition-all text-sm"
+              className="w-full flex items-center justify-center gap-2 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-xs transition-all text-sm"
             >
               <RotateCcw size={16} />
               <span>Nuevo Recorrido</span>
@@ -781,7 +781,7 @@ export default function InspeccionMovilPage() {
           </div>
         )}
 
-        {/* Buscador de Cañones (Modal Móvil) */}
+        {/* Buscador de Equipos (Modal Móvil) */}
         {mostrarBuscador && (
           <div className="fixed inset-0 z-50 flex flex-col justify-end">
             {/* Fondo oscuro */}
@@ -794,7 +794,7 @@ export default function InspeccionMovilPage() {
               {/* Header de Búsqueda */}
               <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
                 <span className="text-sm font-extrabold text-slate-800">
-                  Seleccionar Cañón ({canones.length})
+                  Seleccionar Equipo ({equipos.length})
                 </span>
                 <button
                   onClick={() => setMostrarBuscador(false)}
@@ -813,7 +813,7 @@ export default function InspeccionMovilPage() {
                     value={terminoBusqueda}
                     onChange={(e) => setTerminoBusqueda(e.target.value)}
                     placeholder="Buscar por código o modelo..."
-                    className="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[16px] md:text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-550 transition-all font-semibold"
+                    className="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[16px] md:text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all font-semibold"
                   />
                   {terminoBusqueda && (
                     <button
@@ -826,9 +826,9 @@ export default function InspeccionMovilPage() {
                 </div>
               </div>
 
-              {/* Lista de Cañones */}
+              {/* Lista de Equipos */}
               <div className="flex-1 overflow-y-auto p-3 space-y-1.5 min-h-[200px]">
-                {canones
+                {equipos
                   .filter((c) => {
                     const term = terminoBusqueda.toLowerCase().trim();
                     if (!term) return true;
@@ -839,17 +839,17 @@ export default function InspeccionMovilPage() {
                   })
                   .map((c, i) => {
                     const isInspected = inspeccionados.has(c.id);
-                    const isActive = i === canonActualIdx;
+                    const isActive = i === equipoActualIdx;
                     return (
                       <button
                         key={c.id}
                         onClick={() => {
-                          setCanonActualIdx(i);
+                          setEquipoActualIdx(i);
                           setMostrarBuscador(false);
                         }}
                         className={`w-full flex items-center justify-between p-3 rounded-xl border text-left transition-all ${
                           isActive
-                            ? "bg-blue-50 border-blue-200 text-blue-800 font-extrabold"
+                            ? "bg-brand-50 border-brand-200 text-brand-800 font-extrabold"
                             : "bg-white hover:bg-slate-50 border-slate-100 text-slate-700"
                         }`}
                       >

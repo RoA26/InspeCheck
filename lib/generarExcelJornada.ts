@@ -2,7 +2,7 @@ import prisma from "@/lib/prisma";
 import ExcelJS from "exceljs";
 import path from "path";
 import fs from "fs";
-import { BRAND } from "@/lib/brand";
+import { BRAND, tituloChecklistDiario } from "@/lib/brand";
 
 export async function generarExcelJornada(jornadaId: number) {
   const jornada = await prisma.jornadasInspeccion.findUnique({
@@ -20,10 +20,10 @@ export async function generarExcelJornada(jornadaId: number) {
   const inspecciones = await prisma.inspecciones.findMany({
     where: { jornadaId },
     include: {
-      canon: { include: { modelo: true } },
+      equipo: { include: { modelo: true, tipoEquipo: { select: { nombre: true } } } },
       respuestas: { include: { item: { include: { columnMapping: true } } } },
     },
-    orderBy: { canon: { orden: "asc" } },
+    orderBy: { equipo: { orden: "asc" } },
   });
 
   if (inspecciones.length === 0) {
@@ -47,6 +47,11 @@ export async function generarExcelJornada(jornadaId: number) {
   if (!baseSheet) {
     throw new Error("HOJA_BASE_NO_ENCONTRADA");
   }
+
+  // Título con los tipos de equipo inspeccionados (la hoja base se copia a cada página)
+  baseSheet.getCell("A1").value = tituloChecklistDiario(
+    inspecciones.map((i) => i.equipo.tipoEquipo.nombre),
+  );
 
   const ITEMS_PER_PAGE = 17;
   const totalPages = Math.ceil(inspecciones.length / ITEMS_PER_PAGE);
@@ -122,8 +127,8 @@ export async function generarExcelJornada(jornadaId: number) {
       if (i >= pageInspecciones.length) continue;
 
       const insp = pageInspecciones[i];
-      row.getCell("A").value = insp.canon.codigo;
-      row.getCell("O").value = insp.canon.modelo.nombre;
+      row.getCell("A").value = insp.equipo.codigo;
+      row.getCell("O").value = insp.equipo.modelo.nombre;
       row.getCell("V").value = insp.observacion || "";
 
       insp.respuestas.forEach((resp) => {

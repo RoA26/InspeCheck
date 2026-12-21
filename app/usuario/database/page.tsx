@@ -132,16 +132,16 @@ export default function DatabaseConfigPage() {
         <div className="bg-white p-6 rounded-2xl border border-gray-150 shadow-sm space-y-4 flex flex-col justify-between">
           <div className="space-y-3">
             <div className="flex items-center gap-2">
-              <Download className="text-blue-600" size={24} />
+              <Download className="text-brand-600" size={24} />
               <h2 className="text-lg font-black text-gray-800">Exportar Datos</h2>
             </div>
             <p className="text-sm text-gray-500 leading-relaxed">
-              Descarga una copia completa de toda la información del sistema (usuarios, ubicaciones, cañones, checklists e historial de inspecciones) en un archivo en formato JSON.
+              Descarga una copia completa de toda la información del sistema (usuarios, ubicaciones, equipos, checklists e historial de inspecciones) en un archivo en formato JSON.
             </p>
           </div>
           <button
             onClick={handleExportarBackup}
-            className="w-full flex items-center justify-center gap-2 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-md transition-all text-sm mt-4"
+            className="w-full flex items-center justify-center gap-2 py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-md transition-all text-sm mt-4"
           >
             <Download size={16} />
             <span>Exportar Base de Datos</span>

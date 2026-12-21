@@ -28,13 +28,20 @@ export async function GET(request: Request) {
       include: {
         usuario: { select: { user: true } },
         ubicacion: { select: { nombre: true } },
+        inspecciones: { select: { equipo: { select: { tipoEquipoId: true } } } },
       },
       orderBy: {
         fecha: "desc",
       },
     });
 
-    return Response.json(jornadas);
+    // Tipos de equipo inspeccionados en cada jornada (para filtrar reportes por tipo)
+    return Response.json(
+      jornadas.map(({ inspecciones, ...jornada }) => ({
+        ...jornada,
+        tiposEquipoIds: [...new Set(inspecciones.map((i) => i.equipo.tipoEquipoId))],
+      }))
+    );
   } catch {
     return Response.json(
       { message: "Error al listar las jornadas" },

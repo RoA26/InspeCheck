@@ -19,7 +19,7 @@ import {
 import { BRAND } from "@/lib/brand";
 
 type KPI = {
-  totalCanones: number;
+  totalEquipos: number;
   saludables: number;
   enFalla: number;
   sinInspeccionar: number;
@@ -38,9 +38,10 @@ type ItemFallido = {
   personalizado?: boolean;
 };
 
-type CanonProblema = {
+type EquipoProblema = {
   id: number;
   codigo: string;
+  tipoEquipo: string;
   modelo: string;
   ubicacion: string;
   fecha: string;
@@ -62,15 +63,16 @@ type JornadaReciente = {
   estado: string;
   operador: string;
   ubicacion: string;
-  canonesInspeccionados: number;
+  equiposInspeccionados: number;
   fallasDetectadas: number;
 };
 
 type StatsData = {
   kpi: KPI;
-  canonesConProblemas: CanonProblema[];
+  equiposConProblemas: EquipoProblema[];
   fallasComunes: FallaComun[];
   ultimasJornadas: JornadaReciente[];
+  tiposEquipo: { id: number; nombre: string }[];
 };
 
 export default function DashboardPage() {
@@ -78,12 +80,14 @@ export default function DashboardPage() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
   const [filtroBuscador, setFiltroBuscador] = useState("");
+  const [filtroTipo, setFiltroTipo] = useState("");
 
-  const cargarEstadisticas = async () => {
+  const cargarEstadisticas = async (tipoEquipoId = filtroTipo) => {
     setCargando(true);
     setError("");
     try {
-      const res = await fetch("/api/dashboard/stats");
+      const query = tipoEquipoId ? `?tipoEquipoId=${tipoEquipoId}` : "";
+      const res = await fetch(`/api/dashboard/stats${query}`);
       if (!res.ok) throw new Error("Error al obtener las estadísticas.");
       const stats = await res.json();
       setData(stats);
@@ -101,7 +105,7 @@ export default function DashboardPage() {
   if (cargando) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center min-h-[60vh] text-slate-400">
-        <RefreshCw size={36} className="animate-spin text-blue-500 mb-3" />
+        <RefreshCw size={36} className="animate-spin text-brand-500 mb-3" />
         <p className="text-sm font-semibold tracking-wide">Cargando tablero de control...</p>
       </div>
     );
@@ -115,7 +119,7 @@ export default function DashboardPage() {
         <p className="text-sm text-slate-500 mt-1 max-w-md">{error || "Inténtalo de nuevo."}</p>
         <button
           onClick={() => void cargarEstadisticas()}
-          className="mt-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md cursor-pointer transition-all"
+          className="mt-4 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-md cursor-pointer transition-all"
         >
           Reintentar Carga
         </button>
@@ -123,12 +127,13 @@ export default function DashboardPage() {
     );
   }
 
-  const { kpi, canonesConProblemas, fallasComunes, ultimasJornadas } = data;
+  const { kpi, equiposConProblemas, fallasComunes, ultimasJornadas, tiposEquipo = [] } = data;
 
-  // Filtrar los cañones con problemas
-  const problemasFiltrados = canonesConProblemas.filter((c) =>
+  // Filtrar los equipos con problemas
+  const problemasFiltrados = equiposConProblemas.filter((c) =>
     c.codigo.toLowerCase().includes(filtroBuscador.toLowerCase()) ||
     c.ubicacion.toLowerCase().includes(filtroBuscador.toLowerCase()) ||
+    c.tipoEquipo.toLowerCase().includes(filtroBuscador.toLowerCase()) ||
     c.itemsFallidos.some((i) => i.nombre.toLowerCase().includes(filtroBuscador.toLowerCase()))
   );
 
@@ -149,7 +154,7 @@ export default function DashboardPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="bg-blue-50 text-blue-600 border border-blue-100 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md tracking-wider">
+            <span className="bg-brand-50 text-brand-600 border border-brand-100 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md tracking-wider">
               Control Operativo
             </span>
           </div>
@@ -161,13 +166,33 @@ export default function DashboardPage() {
           </p>
         </div>
         
-        <button
-          onClick={() => void cargarEstadisticas()}
-          className="flex items-center justify-center gap-1.5 px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold shadow-xs cursor-pointer transition-all"
-        >
-          <RefreshCw size={14} className="text-slate-400" />
-          <span>Actualizar Datos</span>
-        </button>
+        <div className="flex items-center gap-2">
+          {tiposEquipo.length > 0 && (
+            <select
+              value={filtroTipo}
+              onChange={(e) => {
+                setFiltroTipo(e.target.value);
+                void cargarEstadisticas(e.target.value);
+              }}
+              aria-label="Filtrar por tipo de equipo"
+              className="px-3 py-2 bg-white text-slate-700 border border-slate-200 rounded-xl text-xs font-bold shadow-xs focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+            >
+              <option value="">Todos los tipos de equipo</option>
+              {tiposEquipo.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.nombre}
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            onClick={() => void cargarEstadisticas()}
+            className="flex items-center justify-center gap-1.5 px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold shadow-xs cursor-pointer transition-all"
+          >
+            <RefreshCw size={14} className="text-slate-400" />
+            <span>Actualizar Datos</span>
+          </button>
+        </div>
       </div>
 
       {/* Alerta de piezas vencidas */}
@@ -230,14 +255,14 @@ export default function DashboardPage() {
 
         {/* KPI 3: Recorridos Hoy */}
         <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-xs flex items-center gap-4 relative overflow-hidden group">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-blue-50 rounded-full translate-x-6 -translate-y-6 group-hover:scale-110 transition-transform duration-300 -z-0" />
-          <div className="bg-blue-100 text-blue-600 p-3 rounded-xl shrink-0 z-10">
+          <div className="absolute top-0 right-0 w-24 h-24 bg-brand-50 rounded-full translate-x-6 -translate-y-6 group-hover:scale-110 transition-transform duration-300 -z-0" />
+          <div className="bg-brand-100 text-brand-600 p-3 rounded-xl shrink-0 z-10">
             <Activity size={24} />
           </div>
           <div className="z-10 min-w-0">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Jornadas Hoy</span>
             <span className="text-2xl font-black text-slate-800 block mt-0.5">{kpi.jornadasHoy}</span>
-            <span className="text-[10px] font-medium text-blue-600 block mt-0.5">
+            <span className="text-[10px] font-medium text-brand-600 block mt-0.5">
               Inspecciones de campo hoy
             </span>
           </div>
@@ -250,8 +275,8 @@ export default function DashboardPage() {
             <Laptop size={24} />
           </div>
           <div className="z-10 min-w-0">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total Cañones</span>
-            <span className="text-2xl font-black text-slate-800 block mt-0.5">{kpi.totalCanones}</span>
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total Equipos</span>
+            <span className="text-2xl font-black text-slate-800 block mt-0.5">{kpi.totalEquipos}</span>
             <span className="text-[10px] font-medium text-slate-500 block mt-0.5">
               {kpi.totalUbicaciones} áreas registradas
             </span>
@@ -263,7 +288,7 @@ export default function DashboardPage() {
       {/* Fila de Gráficos (SVG Personalizados de Alta Calidad) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
-        {/* Gráfico 1: Estado de Cañones (Donut Chart) */}
+        {/* Gráfico 1: Estado de Equipos (Donut Chart) */}
         <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-xs lg:col-span-4 flex flex-col justify-between">
           <div>
             <h3 className="text-sm font-black text-slate-800 tracking-tight">Distribución de Estado</h3>
@@ -300,14 +325,14 @@ export default function DashboardPage() {
                 <div className="w-3 h-3 bg-emerald-500 rounded-full" />
                 <span className="text-slate-600 font-semibold">Saludables</span>
               </div>
-              <span className="font-extrabold text-slate-800">{kpi.saludables} cañones ({Math.round(pctSaludables)}%)</span>
+              <span className="font-extrabold text-slate-800">{kpi.saludables} equipos ({Math.round(pctSaludables)}%)</span>
             </div>
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center gap-1.5">
                 <div className="w-3 h-3 bg-rose-500 rounded-full" />
                 <span className="text-slate-600 font-semibold">En Falla</span>
               </div>
-              <span className="font-extrabold text-slate-800">{kpi.enFalla} cañones ({Math.round(pctEnFalla)}%)</span>
+              <span className="font-extrabold text-slate-800">{kpi.enFalla} equipos ({Math.round(pctEnFalla)}%)</span>
             </div>
             {kpi.sinInspeccionar > 0 && (
               <div className="flex items-center justify-between text-xs">
@@ -315,7 +340,7 @@ export default function DashboardPage() {
                   <div className="w-3 h-3 bg-slate-300 rounded-full" />
                   <span className="text-slate-600 font-semibold">Sin Inspeccionar</span>
                 </div>
-                <span className="font-extrabold text-slate-800">{kpi.sinInspeccionar} cañones</span>
+                <span className="font-extrabold text-slate-800">{kpi.sinInspeccionar} equipos</span>
               </div>
             )}
           </div>
@@ -332,7 +357,7 @@ export default function DashboardPage() {
             <div className="flex-1 flex flex-col items-center justify-center py-10 text-slate-400">
               <CheckCircle size={32} className="text-emerald-500 mb-2" />
               <p className="text-xs font-semibold">No se registran fallas actualmente.</p>
-              <p className="text-[10px] text-slate-400">¡Todos los cañones inspeccionados están saludables!</p>
+              <p className="text-[10px] text-slate-400">¡Todos los equipos inspeccionados están saludables!</p>
             </div>
           ) : (
             <div className="my-4 space-y-3.5 flex-1 flex flex-col justify-center">
@@ -365,7 +390,7 @@ export default function DashboardPage() {
 
       </div>
 
-      {/* Fila Inferior: Lista de Cañones en Falla y Recorridos Recientes */}
+      {/* Fila Inferior: Lista de Equipos en Falla y Recorridos Recientes */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         
         {/* LADO IZQUIERDO: Equipos en Falla (8 columnas) */}
@@ -376,7 +401,7 @@ export default function DashboardPage() {
                 <AlertOctagon size={16} className="text-rose-500" />
                 <span>Equipos Reportados en Falla ({problemasFiltrados.length})</span>
               </h3>
-              <p className="text-[11px] text-slate-400 mt-0.5">Cañones con novedades negativas activas.</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Equipos con novedades negativas activas.</p>
             </div>
             
             {/* Buscador Rápido */}
@@ -388,8 +413,8 @@ export default function DashboardPage() {
                 type="text"
                 value={filtroBuscador}
                 onChange={(e) => setFiltroBuscador(e.target.value)}
-                placeholder="Buscar cañón o falla..."
-                className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-100 rounded-lg text-xs font-medium focus:bg-white focus:ring-1 focus:ring-blue-500 focus:outline-hidden transition-all placeholder:text-slate-400"
+                placeholder="Buscar equipo o falla..."
+                className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-100 rounded-lg text-xs font-medium focus:bg-white focus:ring-1 focus:ring-brand-500 focus:outline-hidden transition-all placeholder:text-slate-400"
               />
             </div>
           </div>
@@ -399,40 +424,40 @@ export default function DashboardPage() {
               <div className="flex flex-col items-center justify-center py-16 text-slate-400">
                 <CheckCircle size={36} className="text-emerald-500 mb-2" />
                 <p className="text-xs font-semibold">Sin novedades que reportar.</p>
-                <p className="text-[10px] text-slate-400">No hay cañones que coincidan con la búsqueda.</p>
+                <p className="text-[10px] text-slate-400">No hay equipos que coincidan con la búsqueda.</p>
               </div>
             ) : (
-              problemasFiltrados.map((canon) => (
-                <div key={canon.id} className="py-4 first:pt-3.5 last:pb-2.5 space-y-3">
+              problemasFiltrados.map((equipo) => (
+                <div key={equipo.id} className="py-4 first:pt-3.5 last:pb-2.5 space-y-3">
                   
-                  {/* Fila Encabezado Cañón */}
+                  {/* Fila Encabezado Equipo */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-base font-black text-slate-900 tracking-tight">{canon.codigo}</span>
+                      <span className="text-base font-black text-slate-900 tracking-tight">{equipo.codigo}</span>
                       <span className="bg-slate-100 text-slate-600 text-[9px] font-bold px-1.5 py-0.5 rounded">
-                        {canon.modelo}
+                        {equipo.tipoEquipo} · {equipo.modelo}
                       </span>
                       <span className="bg-amber-55/15 text-amber-700 border border-amber-200/40 text-[9px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1">
                         <MapPin size={9} />
-                        <span>{canon.ubicacion}</span>
+                        <span>{equipo.ubicacion}</span>
                       </span>
                     </div>
 
                     <div className="flex items-center gap-3 text-[10px] text-slate-400 font-semibold">
                       <span className="flex items-center gap-1">
                         <User size={12} />
-                        <span>{canon.inspector}</span>
+                        <span>{equipo.inspector}</span>
                       </span>
                       <span className="flex items-center gap-1">
                         <Clock size={12} />
-                        <span>{new Date(canon.fecha).toLocaleDateString('es-ES', { timeZone: 'UTC' })}</span>
+                        <span>{new Date(equipo.fecha).toLocaleDateString('es-ES', { timeZone: 'UTC' })}</span>
                       </span>
                     </div>
                   </div>
 
-                  {/* Listado de fallas individuales de este cañón */}
+                  {/* Listado de fallas individuales de este equipo */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                    {canon.itemsFallidos.map((item: any, iIdx: number) => (
+                    {equipo.itemsFallidos.map((item: any, iIdx: number) => (
                       <div key={iIdx} className="bg-rose-50/50 border border-rose-100/60 rounded-xl p-2.5 flex items-start gap-2">
                         <Wrench size={14} className="text-rose-500 shrink-0 mt-0.5" />
                         <div className="min-w-0">
@@ -444,7 +469,7 @@ export default function DashboardPage() {
                               </span>
                             )}
                             {item.personalizado && (
-                              <span className="bg-blue-100 text-blue-700 text-[8px] font-bold px-1 rounded uppercase tracking-wider" title="Evaluado mediante regla de alerta personalizada">
+                              <span className="bg-brand-100 text-brand-700 text-[8px] font-bold px-1 rounded uppercase tracking-wider" title="Evaluado mediante regla de alerta personalizada">
                                 Regla Especial
                               </span>
                             )}
@@ -460,9 +485,9 @@ export default function DashboardPage() {
                   </div>
 
                   {/* Observación General de Inspección si existe */}
-                  {canon.observacion && (
+                  {equipo.observacion && (
                     <div className="bg-slate-50 rounded-xl p-2.5 text-xs text-slate-600 border border-slate-100/40 leading-relaxed">
-                      <span className="font-bold text-slate-700">Nota general del cañón:</span> {canon.observacion}
+                      <span className="font-bold text-slate-700">Nota general del equipo:</span> {equipo.observacion}
                     </div>
                   )}
 
@@ -476,7 +501,7 @@ export default function DashboardPage() {
         <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-xs xl:col-span-4 flex flex-col justify-between">
           <div className="pb-4 border-b border-slate-50">
             <h3 className="text-sm font-black text-slate-800 tracking-tight flex items-center gap-1.5">
-              <History size={16} className="text-blue-500" />
+              <History size={16} className="text-brand-500" />
               <span>Jornadas Recientes</span>
             </h3>
             <p className="text-[11px] text-slate-400 mt-0.5">Últimos recorridos registrados en planta.</p>
@@ -507,7 +532,7 @@ export default function DashboardPage() {
                       <User size={11} className="text-slate-400" />
                       <span>{j.operador}</span>
                     </div>
-                    <span>{j.canonesInspeccionados} cañones</span>
+                    <span>{j.equiposInspeccionados} equipos</span>
                   </div>
 
                   {/* Hora y Fallas */}
@@ -535,7 +560,7 @@ export default function DashboardPage() {
           <div className="border-t border-slate-50 pt-3 flex justify-center">
             <a
               href="/reportes"
-              className="text-xs font-bold text-blue-600 hover:text-blue-700 transition-colors flex items-center gap-1"
+              className="text-xs font-bold text-brand-600 hover:text-brand-700 transition-colors flex items-center gap-1"
             >
               <span>Ver todo el historial</span>
               <span>&rarr;</span>

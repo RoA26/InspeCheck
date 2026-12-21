@@ -19,12 +19,12 @@ import { useAuthStore } from "@/store/authStore";
 
 type AlertaConfig = {
   id: number;
-  canonId: number;
+  equipoId: number;
   itemId: number;
   valorFalla: string;
   critico: boolean;
   activo: boolean;
-  canon: {
+  equipo: {
     codigo: string;
     modelo: { nombre: string };
     ubicacion: { nombre: string };
@@ -35,7 +35,7 @@ type AlertaConfig = {
   };
 };
 
-type CanonOption = {
+type EquipoOption = {
   id: number;
   codigo: string;
   ubicacionId: number;
@@ -59,7 +59,7 @@ export default function AlertasConfigPage() {
   const esAdmin = role === "admin";
 
   const [configs, setConfigs] = useState<AlertaConfig[]>([]);
-  const [canones, setCanones] = useState<CanonOption[]>([]);
+  const [equipos, setEquipos] = useState<EquipoOption[]>([]);
   const [items, setItems] = useState<ItemOption[]>([]);
   const [ubicaciones, setUbicaciones] = useState<UbicacionOption[]>([]);
 
@@ -71,7 +71,7 @@ export default function AlertasConfigPage() {
 
   // Formulario de Nueva Regla
   const [mostrarForm, setMostrarForm] = useState(false);
-  const [formCanonId, setFormCanonId] = useState("");
+  const [formEquipoId, setFormEquipoId] = useState("");
   const [formItemId, setFormItemId] = useState("");
   const [formValorFalla, setFormValorFalla] = useState("NO");
   const [formCritico, setFormCritico] = useState(false);
@@ -82,7 +82,7 @@ export default function AlertasConfigPage() {
     try {
       const [resConf, resCan, resIt, resUb] = await Promise.all([
         fetch("/api/alertas-config"),
-        fetch("/api/canones"),
+        fetch("/api/equipos"),
         fetch("/api/checklist-items"),
         fetch("/api/ubicaciones"),
       ]);
@@ -92,7 +92,7 @@ export default function AlertasConfigPage() {
       }
 
       setConfigs(await resConf.json());
-      setCanones(await resCan.json());
+      setEquipos(await resCan.json());
       setItems(await resIt.json());
       setUbicaciones(await resUb.json());
     } catch (err: any) {
@@ -112,7 +112,7 @@ export default function AlertasConfigPage() {
 
   const handleGuardar = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formCanonId || !formItemId || !formValorFalla) {
+    if (!formEquipoId || !formItemId || !formValorFalla) {
       alert("Por favor completa todos los campos del formulario");
       return;
     }
@@ -124,7 +124,7 @@ export default function AlertasConfigPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          canonId: Number(formCanonId),
+          equipoId: Number(formEquipoId),
           itemId: Number(formItemId),
           valorFalla: formValorFalla,
           critico: formCritico,
@@ -138,7 +138,7 @@ export default function AlertasConfigPage() {
       }
 
       // Reiniciar formulario y refrescar lista
-      setFormCanonId("");
+      setFormEquipoId("");
       setFormItemId("");
       setFormValorFalla("NO");
       setFormCritico(false);
@@ -153,7 +153,7 @@ export default function AlertasConfigPage() {
   };
 
   const handleEliminar = async (id: number) => {
-    if (!confirm("¿Estás seguro de eliminar esta regla personalizada? El cañón volverá al comportamiento de falla por defecto.")) {
+    if (!confirm("¿Estás seguro de eliminar esta regla personalizada? El equipo volverá al comportamiento de falla por defecto.")) {
       return;
     }
 
@@ -172,8 +172,8 @@ export default function AlertasConfigPage() {
   };
 
   const configsFiltradas = configs.filter((c) =>
-    c.canon.codigo.toLowerCase().includes(filtroTexto.toLowerCase()) ||
-    c.canon.ubicacion.nombre.toLowerCase().includes(filtroTexto.toLowerCase()) ||
+    c.equipo.codigo.toLowerCase().includes(filtroTexto.toLowerCase()) ||
+    c.equipo.ubicacion.nombre.toLowerCase().includes(filtroTexto.toLowerCase()) ||
     c.item.nombre.toLowerCase().includes(filtroTexto.toLowerCase()) ||
     c.valorFalla.toLowerCase().includes(filtroTexto.toLowerCase())
   );
@@ -187,14 +187,14 @@ export default function AlertasConfigPage() {
         <div>
           <button
             onClick={() => router.push("/usuario")}
-            className="flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-blue-600 transition-colors cursor-pointer mb-2"
+            className="flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-brand-600 transition-colors cursor-pointer mb-2"
           >
             <ArrowLeft size={14} />
             <span>Volver a Configuración</span>
           </button>
           <h1 className="text-2xl font-black text-slate-800 tracking-tight flex items-center gap-2">
-            <BellRing className="text-blue-600" size={24} />
-            <span>Configuración de Alertas por Cañón</span>
+            <BellRing className="text-brand-600" size={24} />
+            <span>Configuración de Alertas por Equipo</span>
           </h1>
           <p className="text-slate-500 text-xs mt-0.5">
             Personaliza qué respuestas marcan fallas críticas o normales por equipo individual.
@@ -203,7 +203,7 @@ export default function AlertasConfigPage() {
 
         <button
           onClick={() => setMostrarForm(!mostrarForm)}
-          className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md cursor-pointer transition-all shrink-0"
+          className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-md cursor-pointer transition-all shrink-0"
         >
           <Plus size={16} />
           <span>{mostrarForm ? "Ocultar Formulario" : "Nueva Regla de Alerta"}</span>
@@ -226,25 +226,25 @@ export default function AlertasConfigPage() {
       {mostrarForm && (
         <form onSubmit={handleGuardar} className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-4 max-w-2xl animate-in fade-in zoom-in duration-200">
           <h3 className="text-sm font-black text-slate-800 tracking-tight flex items-center gap-1.5 border-b border-slate-50 pb-2">
-            <Settings size={16} className="text-blue-500" />
+            <Settings size={16} className="text-brand-500" />
             <span>Agregar Regla Personalizada</span>
           </h3>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             
-            {/* Selección de Cañón */}
+            {/* Selección de Equipo */}
             <div>
               <label className="block text-xs font-bold text-slate-500 uppercase mb-1">
-                Seleccionar Cañón
+                Seleccionar Equipo
               </label>
               <select
-                value={formCanonId}
-                onChange={(e) => setFormCanonId(e.target.value)}
+                value={formEquipoId}
+                onChange={(e) => setFormEquipoId(e.target.value)}
                 required
-                className="w-full bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 text-xs font-semibold focus:bg-white focus:ring-1 focus:ring-blue-500 focus:outline-hidden transition-all"
+                className="w-full bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 text-xs font-semibold focus:bg-white focus:ring-1 focus:ring-brand-500 focus:outline-hidden transition-all"
               >
-                <option value="">-- Elige un cañón --</option>
-                {canones.map((c) => (
+                <option value="">-- Elige un equipo --</option>
+                {equipos.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.codigo} &bull; {c.ubicacion.nombre}
                   </option>
@@ -261,7 +261,7 @@ export default function AlertasConfigPage() {
                 value={formItemId}
                 onChange={(e) => setFormItemId(e.target.value)}
                 required
-                className="w-full bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 text-xs font-semibold focus:bg-white focus:ring-1 focus:ring-blue-500 focus:outline-hidden transition-all"
+                className="w-full bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 text-xs font-semibold focus:bg-white focus:ring-1 focus:ring-brand-500 focus:outline-hidden transition-all"
               >
                 <option value="">-- Elige un ítem --</option>
                 {items.map((i) => (
@@ -281,7 +281,7 @@ export default function AlertasConfigPage() {
                 value={formValorFalla}
                 onChange={(e) => setFormValorFalla(e.target.value)}
                 required
-                className="w-full bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 text-xs font-semibold focus:bg-white focus:ring-1 focus:ring-blue-500 focus:outline-hidden transition-all"
+                className="w-full bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 text-xs font-semibold focus:bg-white focus:ring-1 focus:ring-brand-500 focus:outline-hidden transition-all"
               >
                 <option value="SI">SI</option>
                 <option value="NO">NO</option>
@@ -291,7 +291,7 @@ export default function AlertasConfigPage() {
                 <option value="ignorar">IGNORAR (Nunca generar alertas para este ítem)</option>
               </select>
               <p className="text-[10px] text-slate-400 mt-1">
-                Si eliges "IGNORAR", el sistema omitirá cualquier reporte de falla para este componente en este cañón.
+                Si eliges "IGNORAR", el sistema omitirá cualquier reporte de falla para este componente en este equipo.
               </p>
             </div>
 
@@ -302,7 +302,7 @@ export default function AlertasConfigPage() {
                   type="checkbox"
                   checked={formCritico}
                   onChange={(e) => setFormCritico(e.target.checked)}
-                  className="w-4 h-4 text-blue-600 bg-slate-100 border-slate-350 rounded-sm focus:ring-blue-500 focus:outline-hidden cursor-pointer"
+                  className="w-4 h-4 text-brand-600 bg-slate-100 border-slate-350 rounded-sm focus:ring-brand-500 focus:outline-hidden cursor-pointer"
                 />
                 <div>
                   <span className="text-xs font-bold text-slate-700 block">¿Es una Alerta Crítica?</span>
@@ -324,7 +324,7 @@ export default function AlertasConfigPage() {
             <button
               type="submit"
               disabled={guardando}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md transition-all cursor-pointer disabled:bg-slate-300"
+              className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-md transition-all cursor-pointer disabled:bg-slate-300"
             >
               {guardando ? "Guardando..." : "Guardar Regla"}
             </button>
@@ -350,14 +350,14 @@ export default function AlertasConfigPage() {
               value={filtroTexto}
               onChange={(e) => setFiltroTexto(e.target.value)}
               placeholder="Buscar regla..."
-              className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-100 rounded-lg text-xs font-medium focus:bg-white focus:ring-1 focus:ring-blue-500 focus:outline-hidden transition-all placeholder:text-slate-400"
+              className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-100 rounded-lg text-xs font-medium focus:bg-white focus:ring-1 focus:ring-brand-500 focus:outline-hidden transition-all placeholder:text-slate-400"
             />
           </div>
         </div>
 
         {cargando ? (
           <div className="flex flex-col items-center justify-center py-12 text-slate-400">
-            <RefreshCw size={24} className="animate-spin text-blue-500 mb-2" />
+            <RefreshCw size={24} className="animate-spin text-brand-500 mb-2" />
             <p className="text-xs font-medium">Cargando reglas...</p>
           </div>
         ) : configsFiltradas.length === 0 ? (
@@ -371,7 +371,7 @@ export default function AlertasConfigPage() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-100 text-slate-400 text-[10px] font-bold uppercase tracking-wider">
-                  <th className="pb-3 pl-2">Equipo / Cañón</th>
+                  <th className="pb-3 pl-2">Equipo / Modelo</th>
                   <th className="pb-3">Ubicación</th>
                   <th className="pb-3">Ítem Evaluado</th>
                   <th className="pb-3 text-center">Valor Falla</th>
@@ -383,19 +383,19 @@ export default function AlertasConfigPage() {
                 {configsFiltradas.map((c) => (
                   <tr key={c.id} className="hover:bg-slate-50/40 transition-colors text-xs">
                     
-                    {/* Cañón */}
+                    {/* Equipo */}
                     <td className="py-3.5 pl-2 font-bold text-slate-800">
                       <div>
-                        <span>{c.canon.codigo}</span>
+                        <span>{c.equipo.codigo}</span>
                         <span className="text-[9px] font-semibold text-slate-400 block mt-0.5">
-                          {c.canon.modelo.nombre}
+                          {c.equipo.modelo.nombre}
                         </span>
                       </div>
                     </td>
 
                     {/* Ubicación */}
                     <td className="py-3.5 font-medium text-slate-600">
-                      {c.canon.ubicacion.nombre}
+                      {c.equipo.ubicacion.nombre}
                     </td>
 
                     {/* Ítem */}

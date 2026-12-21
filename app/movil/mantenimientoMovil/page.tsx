@@ -22,7 +22,7 @@ type Ubicacion = {
   nombre: string;
 };
 
-type Canon = {
+type Equipo = {
   id: number;
   codigo: string;
   modeloId: number;
@@ -52,12 +52,12 @@ export default function MantenimientoMovilPage() {
 
   // Estados de datos
   const [ubicaciones, setUbicaciones] = useState<Ubicacion[]>([]);
-  const [canones, setCanones] = useState<Canon[]>([]);
+  const [equipos, setEquipos] = useState<Equipo[]>([]);
   const [piezas, setPiezas] = useState<InstalledPart[]>([]);
 
   // Selección del formulario
   const [selUbicacionId, setSelUbicacionId] = useState<string>("");
-  const [selCanonId, setSelCanonId] = useState<string>("");
+  const [selEquipoId, setSelEquipoId] = useState<string>("");
   const [maintTipo, setMaintTipo] = useState<string>("preventivo");
   const [maintFecha, setMaintFecha] = useState<string>(new Date().toISOString().split("T")[0]);
   const [maintObservacion, setMaintObservacion] = useState<string>("");
@@ -74,22 +74,22 @@ export default function MantenimientoMovilPage() {
     setTimeout(() => setToast(null), 4000);
   };
 
-  // Cargar ubicaciones y cañones al montar
+  // Cargar ubicaciones y equipos al montar
   useEffect(() => {
     const cargarDatos = async () => {
       try {
-        const [resUbs, resCanones] = await Promise.all([
+        const [resUbs, resEquipos] = await Promise.all([
           fetch("/api/ubicaciones"),
-          fetch("/api/canones")
+          fetch("/api/equipos")
         ]);
         
         if (resUbs.ok) {
           const dataUbs = await resUbs.json();
           setUbicaciones(dataUbs.filter((u: any) => u.activo));
         }
-        if (resCanones.ok) {
-          const dataCan = await resCanones.json();
-          setCanones(dataCan.canones || dataCan || []);
+        if (resEquipos.ok) {
+          const dataCan = await resEquipos.json();
+          setEquipos(dataCan.equipos || dataCan || []);
         }
       } catch (err) {
         console.error(err);
@@ -101,31 +101,31 @@ export default function MantenimientoMovilPage() {
     cargarDatos();
   }, []);
 
-  // Filtrar cañones por ubicación seleccionada
-  const canonesFiltrados = useMemo(() => {
+  // Filtrar equipos por ubicación seleccionada
+  const equiposFiltrados = useMemo(() => {
     if (!selUbicacionId) return [];
-    return canones.filter((c) => c.ubicacionId === Number(selUbicacionId));
-  }, [canones, selUbicacionId]);
+    return equipos.filter((c) => c.ubicacionId === Number(selUbicacionId));
+  }, [equipos, selUbicacionId]);
 
-  // Cargar piezas al seleccionar cañón
+  // Cargar piezas al seleccionar equipo
   useEffect(() => {
-    if (selCanonId) {
-      cargarPiezasParaMantenimiento(Number(selCanonId));
+    if (selEquipoId) {
+      cargarPiezasParaMantenimiento(Number(selEquipoId));
     } else {
       setPiezas([]);
       setMaintAcciones({});
     }
-  }, [selCanonId]);
+  }, [selEquipoId]);
 
-  // Resetear cañón cuando cambia ubicación
+  // Resetear equipo cuando cambia ubicación
   useEffect(() => {
-    setSelCanonId("");
+    setSelEquipoId("");
   }, [selUbicacionId]);
 
-  const cargarPiezasParaMantenimiento = async (canonId: number) => {
+  const cargarPiezasParaMantenimiento = async (equipoId: number) => {
     setCargandoPiezas(true);
     try {
-      const res = await fetch(`/api/canones/${canonId}/piezas`);
+      const res = await fetch(`/api/equipos/${equipoId}/piezas`);
       if (res.ok) {
         const data = await res.json();
         setPiezas(data);
@@ -137,7 +137,7 @@ export default function MantenimientoMovilPage() {
       }
     } catch (e) {
       console.error(e);
-      showToast("Error al cargar componentes del cañón", "error");
+      showToast("Error al cargar componentes del equipo", "error");
     } finally {
       setCargandoPiezas(false);
     }
@@ -146,8 +146,8 @@ export default function MantenimientoMovilPage() {
   // Guardar mantenimiento
   const handleGuardar = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selCanonId) {
-      showToast("Por favor seleccione un cañón", "error");
+    if (!selEquipoId) {
+      showToast("Por favor seleccione un equipo", "error");
       return;
     }
 
@@ -170,7 +170,7 @@ export default function MantenimientoMovilPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          canonId: Number(selCanonId),
+          equipoId: Number(selEquipoId),
           usuarioId: Number(userId),
           tipo: maintTipo,
           fecha: maintFecha,
@@ -183,7 +183,7 @@ export default function MantenimientoMovilPage() {
         showToast("Mantenimiento guardado correctamente");
         // Resetear formulario
         setSelUbicacionId("");
-        setSelCanonId("");
+        setSelEquipoId("");
         setMaintObservacion("");
         setMaintTipo("preventivo");
         setMaintAcciones({});
@@ -264,14 +264,14 @@ export default function MantenimientoMovilPage() {
             )}
           </div>
 
-          {/* Selección de Cañón */}
+          {/* Selección de Equipo */}
           <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-xs space-y-2">
             <label className="block text-sm font-bold text-slate-450 uppercase mb-1">
-              2. Seleccione Cañón
+              2. Seleccione Equipo
             </label>
             <select
-              value={selCanonId}
-              onChange={(e) => setSelCanonId(e.target.value)}
+              value={selEquipoId}
+              onChange={(e) => setSelEquipoId(e.target.value)}
               disabled={!selUbicacionId}
               className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-[16px] md:text-sm font-semibold text-slate-700 cursor-pointer h-10 disabled:opacity-60 disabled:cursor-not-allowed"
               required
@@ -279,9 +279,9 @@ export default function MantenimientoMovilPage() {
               <option value="">
                 {!selUbicacionId
                   ? "-- Primero seleccione ubicación --"
-                  : "-- Seleccionar Cañón --"}
+                  : "-- Seleccionar Equipo --"}
               </option>
-              {canonesFiltrados.map((c) => (
+              {equiposFiltrados.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.codigo} - {c.modelo.nombre}
                 </option>
@@ -290,7 +290,7 @@ export default function MantenimientoMovilPage() {
           </div>
 
           {/* Datos del Mantenimiento */}
-          {selCanonId && (
+          {selEquipoId && (
             <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-xs space-y-3">
               <label className="block text-sm font-bold text-slate-450 uppercase border-b border-slate-100 pb-1.5 mb-1">
                 3. Datos Generales de la Ficha
@@ -336,7 +336,7 @@ export default function MantenimientoMovilPage() {
           )}
 
           {/* Componentes a Intervenir */}
-          {selCanonId && (
+          {selEquipoId && (
             <div className="space-y-3">
               <label className="block text-sm font-bold text-slate-450 uppercase tracking-wider px-1">
                 4. Reporte por Componente
@@ -344,13 +344,13 @@ export default function MantenimientoMovilPage() {
 
               {cargandoPiezas ? (
                 <div className="flex flex-col items-center justify-center p-8 bg-white border border-slate-100 rounded-xl">
-                  <div className="w-6 h-6 border-3 border-blue-500 border-t-transparent rounded-full animate-spin mb-2" />
+                  <div className="w-6 h-6 border-3 border-brand-500 border-t-transparent rounded-full animate-spin mb-2" />
                   <span className="text-xs text-slate-400 font-bold">Cargando piezas...</span>
                 </div>
               ) : piezas.length === 0 ? (
                 <div className="bg-amber-50 border border-amber-200 p-4 rounded-xl text-center space-y-2">
                   <AlertTriangle className="text-amber-600 mx-auto" size={24} />
-                  <p className="text-sm font-bold text-amber-800">Este cañón no tiene piezas activas.</p>
+                  <p className="text-sm font-bold text-amber-800">Este equipo no tiene piezas activas.</p>
                   <p className="text-xs text-amber-600">Por favor contacte al administrador para mapear las piezas en la versión web.</p>
                 </div>
               ) : (
@@ -379,8 +379,8 @@ export default function MantenimientoMovilPage() {
                       borderCard = "border-emerald-450 bg-emerald-50/10";
                       accentBorder = "border-l-emerald-600";
                     } else if (seleccion.accion === "ajuste") {
-                      borderCard = "border-blue-450 bg-blue-50/10";
-                      accentBorder = "border-l-blue-600";
+                      borderCard = "border-brand-500 bg-brand-50/10";
+                      accentBorder = "border-l-brand-600";
                     }
 
                     return (
@@ -470,7 +470,7 @@ export default function MantenimientoMovilPage() {
                                     ? opt.val === "cambio"
                                       ? "bg-emerald-600 border-emerald-600 text-white shadow-sm"
                                       : opt.val === "ajuste"
-                                      ? "bg-blue-600 border-blue-600 text-white shadow-sm"
+                                      ? "bg-brand-600 border-brand-600 text-white shadow-sm"
                                       : "bg-slate-700 border-slate-700 text-white shadow-sm"
                                     : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
                                 }`}
@@ -505,13 +505,13 @@ export default function MantenimientoMovilPage() {
           )}
 
           {/* Botón de Guardar Mantenimiento */}
-          {selCanonId && piezas.length > 0 && (
+          {selEquipoId && piezas.length > 0 && (
             <div className="pt-2">
               <button
                 type="submit"
                 disabled={guardando}
                 className={`w-full py-3 px-4 rounded-xl text-base font-bold text-white shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all ${
-                  guardando ? "bg-slate-300 cursor-not-allowed" : "bg-blue-600 hover:bg-blue-700 shadow-blue-100"
+                  guardando ? "bg-slate-300 cursor-not-allowed" : "bg-brand-600 hover:bg-brand-700 shadow-brand-100"
                 }`}
               >
                 {guardando ? (

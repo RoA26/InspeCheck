@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import MapeoModal from "@/app/components/mantenimiento/mapeoModal";
-import DespieceInteractivo from "@/app/components/canon/DespieceInteractivo";
+import DespieceInteractivo from "@/app/components/equipo/DespieceInteractivo";
 
 type ModelOption = {
   id: number;
@@ -40,7 +40,7 @@ type UbicacionOption = {
   nombre: string;
 };
 
-type CanonOption = {
+type EquipoOption = {
   id: number;
   codigo: string;
   modeloId: number;
@@ -53,7 +53,7 @@ type CanonOption = {
 interface SearchableSelectProps {
   value: string;
   onChange: (val: string) => void;
-  options: CanonOption[];
+  options: EquipoOption[];
   placeholder: string;
 }
 
@@ -98,7 +98,7 @@ const SearchableSelect = ({ value, onChange, options, placeholder }: SearchableS
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar cañón..."
+                placeholder="Buscar equipo..."
                 className="w-full bg-transparent text-xs font-bold border-none outline-none focus:ring-0 text-slate-800"
                 autoFocus
               />
@@ -121,7 +121,7 @@ const SearchableSelect = ({ value, onChange, options, placeholder }: SearchableS
                       setSearch("");
                     }}
                     className={`w-full text-left px-3 py-2 hover:bg-slate-50 flex flex-col gap-0.5 transition-colors cursor-pointer ${
-                      opt.id.toString() === value ? "bg-blue-50/40" : ""
+                      opt.id.toString() === value ? "bg-brand-50/40" : ""
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -216,7 +216,7 @@ const GenericSelect = ({
                       setSearch("");
                     }}
                     className={`w-full text-left px-3 py-2.5 hover:bg-slate-50 text-sm font-semibold text-slate-700 transition-colors cursor-pointer ${
-                      opt.id.toString() === value ? "bg-blue-50/40 text-blue-600 font-bold" : ""
+                      opt.id.toString() === value ? "bg-brand-50/40 text-brand-600 font-bold" : ""
                     }`}
                   >
                     {opt.nombre}
@@ -257,12 +257,12 @@ type InstalledPart = {
 
 type MaintenanceHistory = {
   id: number;
-  canonId: number;
+  equipoId: number;
   usuarioId: number;
   fecha: string;
   tipo: string;
   observacionGeneral: string | null;
-  canon: {
+  equipo: {
     codigo: string;
     modeloId: number;
     ubicacionId: number;
@@ -295,11 +295,11 @@ export default function MantenimientoPage() {
 
   // Opciones generales
   const [modelos, setModelos] = useState<ModelOption[]>([]);
-  const [canones, setCanones] = useState<CanonOption[]>([]);
+  const [equipos, setEquipos] = useState<EquipoOption[]>([]);
   
   // Estado para pestaña: Registrar Mantenimiento
   const [regUbicacionId, setRegUbicacionId] = useState<string>("");
-  const [regCanonId, setRegCanonId] = useState<string>("");
+  const [regEquipoId, setRegEquipoId] = useState<string>("");
   const [regTipo, setRegTipo] = useState<string>("preventivo");
   const [regFecha, setRegFecha] = useState<string>(new Date().toISOString().split("T")[0]);
   const [regObservacion, setRegObservacion] = useState<string>("");
@@ -310,7 +310,7 @@ export default function MantenimientoPage() {
 
   // Estado para pestaña: Historial
   const [historial, setHistorial] = useState<MaintenanceHistory[]>([]);
-  const [filtroHistorialCanonId, setFiltroHistorialCanonId] = useState<string>("");
+  const [filtroHistorialEquipoId, setFiltroHistorialEquipoId] = useState<string>("");
   const [filtroHistorialModeloId, setFiltroHistorialModeloId] = useState<string>("");
   const [filtroHistorialUbicacionId, setFiltroHistorialUbicacionId] = useState<string>("");
   const [filtroHistorialFechaInicio, setFiltroHistorialFechaInicio] = useState<string>("");
@@ -334,34 +334,34 @@ export default function MantenimientoPage() {
   const [editPiezaId, setEditPiezaId] = useState<number | null>(null);
   const [guardandoPieza, setGuardandoPieza] = useState(false);
 
-  // Estado para pestaña: Estado de salud de piezas por cañón
+  // Estado para pestaña: Estado de salud de piezas por equipo
   const [estadoUbicacionId, setEstadoUbicacionId] = useState<string>("");
-  const [estadoCanonId, setEstadoCanonId] = useState<string>("");
+  const [estadoEquipoId, setEstadoEquipoId] = useState<string>("");
   const [estadoPiezas, setEstadoPiezas] = useState<InstalledPart[]>([]);
   const [cargandoEstadoPiezas, setCargandoEstadoPiezas] = useState<boolean>(false);
 
   // Modal de Mapeo Checklist-Piezas
   const [mostrarModalMapeo, setMostrarModalMapeo] = useState<boolean>(false);
 
-  // Cañones filtrados por ubicación para Registrar Mantenimiento
-  const canonesFiltradosRegistro = useMemo(() => {
+  // Equipos filtrados por ubicación para Registrar Mantenimiento
+  const equiposFiltradosRegistro = useMemo(() => {
     if (!regUbicacionId) return [];
-    return canones.filter((c) => c.ubicacionId === Number(regUbicacionId));
-  }, [canones, regUbicacionId]);
+    return equipos.filter((c) => c.ubicacionId === Number(regUbicacionId));
+  }, [equipos, regUbicacionId]);
 
-  // Cañones filtrados por ubicación para Salud de Cañones
-  const canonesFiltradosEstado = useMemo(() => {
+  // Equipos filtrados por ubicación para Salud de Equipos
+  const equiposFiltradosEstado = useMemo(() => {
     if (!estadoUbicacionId) return [];
-    return canones.filter((c) => c.ubicacionId === Number(estadoUbicacionId));
-  }, [canones, estadoUbicacionId]);
+    return equipos.filter((c) => c.ubicacionId === Number(estadoUbicacionId));
+  }, [equipos, estadoUbicacionId]);
 
-  // Resetear cañón seleccionado cuando cambia la ubicación
+  // Resetear equipo seleccionado cuando cambia la ubicación
   useEffect(() => {
-    setRegCanonId("");
+    setRegEquipoId("");
   }, [regUbicacionId]);
 
   useEffect(() => {
-    setEstadoCanonId("");
+    setEstadoEquipoId("");
   }, [estadoUbicacionId]);
 
   // Notificaciones flotantes
@@ -375,7 +375,7 @@ export default function MantenimientoPage() {
   // Cargar datos al montar
   useEffect(() => {
     cargarModelos();
-    cargarCanones();
+    cargarEquipos();
     cargarUbicaciones();
   }, []);
 
@@ -384,8 +384,9 @@ export default function MantenimientoPage() {
     try {
       const res = await fetch("/api/modelos");
       if (res.ok) {
-        const data = await res.json();
-        setModelos(data);
+        const data: { id: number; nombre: string; tipoEquipo: { nombre: string } }[] = await res.json();
+        // Dos tipos pueden tener modelos con el mismo nombre: se muestra "Tipo · Modelo"
+        setModelos(data.map((m) => ({ id: m.id, nombre: `${m.tipoEquipo.nombre} · ${m.nombre}` })));
         if (data.length > 0) setNuevaPiezaModeloId(data[0].id.toString());
       }
     } catch (e) {
@@ -393,13 +394,13 @@ export default function MantenimientoPage() {
     }
   };
 
-  // Cargar cañones
-  const cargarCanones = async () => {
+  // Cargar equipos
+  const cargarEquipos = async () => {
     try {
-      const res = await fetch("/api/canones");
+      const res = await fetch("/api/equipos");
       if (res.ok) {
         const data = await res.json();
-        setCanones(data);
+        setEquipos(data);
       }
     } catch (e) {
       console.error(e);
@@ -419,20 +420,20 @@ export default function MantenimientoPage() {
     }
   };
 
-  // Cargar piezas instaladas al seleccionar un cañón para REGISTRAR
+  // Cargar piezas instaladas al seleccionar un equipo para REGISTRAR
   useEffect(() => {
-    if (regCanonId) {
-      cargarPiezasParaRegistro(Number(regCanonId));
+    if (regEquipoId) {
+      cargarPiezasParaRegistro(Number(regEquipoId));
     } else {
       setRegPiezasInstaladas([]);
       setRegAcciones({});
     }
-  }, [regCanonId]);
+  }, [regEquipoId]);
 
-  const cargarPiezasParaRegistro = async (canonId: number) => {
+  const cargarPiezasParaRegistro = async (equipoId: number) => {
     setCargandoRegPiezas(true);
     try {
-      const res = await fetch(`/api/canones/${canonId}/piezas`);
+      const res = await fetch(`/api/equipos/${equipoId}/piezas`);
       if (res.ok) {
         const data = await res.json();
         setRegPiezasInstaladas(data);
@@ -445,43 +446,43 @@ export default function MantenimientoPage() {
       }
     } catch (e) {
       console.error(e);
-      showToast("Error al cargar piezas del cañón", "error");
+      showToast("Error al cargar piezas del equipo", "error");
     } finally {
       setCargandoRegPiezas(false);
     }
   };
 
-  const irAlCanonAnterior = () => {
-    if (canones.length === 0) return;
-    const currentIndex = canones.findIndex((c) => c.id.toString() === regCanonId);
-    let newIndex = canones.length - 1;
+  const irAlEquipoAnterior = () => {
+    if (equipos.length === 0) return;
+    const currentIndex = equipos.findIndex((c) => c.id.toString() === regEquipoId);
+    let newIndex = equipos.length - 1;
     if (currentIndex > 0) {
       newIndex = currentIndex - 1;
     }
-    setRegCanonId(canones[newIndex].id.toString());
+    setRegEquipoId(equipos[newIndex].id.toString());
   };
 
-  const irAlSiguienteCanon = () => {
-    if (canones.length === 0) return;
-    const currentIndex = canones.findIndex((c) => c.id.toString() === regCanonId);
+  const irAlSiguienteEquipo = () => {
+    if (equipos.length === 0) return;
+    const currentIndex = equipos.findIndex((c) => c.id.toString() === regEquipoId);
     let newIndex = 0;
-    if (currentIndex !== -1 && currentIndex < canones.length - 1) {
+    if (currentIndex !== -1 && currentIndex < equipos.length - 1) {
       newIndex = currentIndex + 1;
     }
-    setRegCanonId(canones[newIndex].id.toString());
+    setRegEquipoId(equipos[newIndex].id.toString());
   };
 
-  // Sincronizar catálogo para cañón
-  const inicializarPiezasCanon = async (canonId: number, tipo: "registro" | "estado") => {
+  // Sincronizar catálogo para equipo
+  const inicializarPiezasEquipo = async (equipoId: number, tipo: "registro" | "estado") => {
     try {
-      const res = await fetch(`/api/canones/${canonId}/piezas`, { method: "POST" });
+      const res = await fetch(`/api/equipos/${equipoId}/piezas`, { method: "POST" });
       const data = await res.json();
       if (res.ok) {
         showToast(data.message || "Piezas sincronizadas correctamente");
         if (tipo === "registro") {
-          cargarPiezasParaRegistro(canonId);
+          cargarPiezasParaRegistro(equipoId);
         } else {
-          cargarPiezasParaEstado(canonId);
+          cargarPiezasParaEstado(equipoId);
         }
       } else {
         showToast(data.message || "No se pudieron sincronizar las piezas.", "error");
@@ -492,19 +493,19 @@ export default function MantenimientoPage() {
     }
   };
 
-  // Cargar piezas instaladas al seleccionar un cañón para VER ESTADO
+  // Cargar piezas instaladas al seleccionar un equipo para VER ESTADO
   useEffect(() => {
-    if (estadoCanonId) {
-      cargarPiezasParaEstado(Number(estadoCanonId));
+    if (estadoEquipoId) {
+      cargarPiezasParaEstado(Number(estadoEquipoId));
     } else {
       setEstadoPiezas([]);
     }
-  }, [estadoCanonId]);
+  }, [estadoEquipoId]);
 
-  const cargarPiezasParaEstado = async (canonId: number) => {
+  const cargarPiezasParaEstado = async (equipoId: number) => {
     setCargandoEstadoPiezas(true);
     try {
-      const res = await fetch(`/api/canones/${canonId}/piezas`);
+      const res = await fetch(`/api/equipos/${equipoId}/piezas`);
       if (res.ok) {
         const data = await res.json();
         setEstadoPiezas(data);
@@ -572,13 +573,13 @@ export default function MantenimientoPage() {
   const historialFiltrado = useMemo(() => {
     return historial
       .filter((m) => {
-        if (filtroHistorialCanonId && m.canonId !== Number(filtroHistorialCanonId)) {
+        if (filtroHistorialEquipoId && m.equipoId !== Number(filtroHistorialEquipoId)) {
           return false;
         }
-        if (filtroHistorialModeloId && m.canon.modeloId !== Number(filtroHistorialModeloId)) {
+        if (filtroHistorialModeloId && m.equipo.modeloId !== Number(filtroHistorialModeloId)) {
           return false;
         }
-        if (filtroHistorialUbicacionId && m.canon.ubicacionId !== Number(filtroHistorialUbicacionId)) {
+        if (filtroHistorialUbicacionId && m.equipo.ubicacionId !== Number(filtroHistorialUbicacionId)) {
           return false;
         }
         if (filtroHistorialFechaInicio) {
@@ -594,7 +595,7 @@ export default function MantenimientoPage() {
       .sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
   }, [
     historial,
-    filtroHistorialCanonId,
+    filtroHistorialEquipoId,
     filtroHistorialModeloId,
     filtroHistorialUbicacionId,
     filtroHistorialFechaInicio,
@@ -602,7 +603,7 @@ export default function MantenimientoPage() {
   ]);
 
   const limpiarFiltrosHistorial = () => {
-    setFiltroHistorialCanonId("");
+    setFiltroHistorialEquipoId("");
     setFiltroHistorialModeloId("");
     setFiltroHistorialUbicacionId("");
     setFiltroHistorialFechaInicio("");
@@ -612,8 +613,8 @@ export default function MantenimientoPage() {
   // Registrar mantenimiento (submit)
   const handleGuardarMantenimiento = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!regCanonId) {
-      showToast("Debe seleccionar un cañón", "error");
+    if (!regEquipoId) {
+      showToast("Debe seleccionar un equipo", "error");
       return;
     }
 
@@ -637,7 +638,7 @@ export default function MantenimientoPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          canonId: Number(regCanonId),
+          equipoId: Number(regEquipoId),
           usuarioId: Number(userId),
           tipo: regTipo,
           fecha: regFecha,
@@ -649,7 +650,7 @@ export default function MantenimientoPage() {
       if (res.ok) {
         showToast("Mantenimiento registrado y guardado con éxito");
         // Resetear form
-        setRegCanonId("");
+        setRegEquipoId("");
         setRegObservacion("");
         setRegTipo("preventivo");
         setRegAcciones({});
@@ -761,7 +762,7 @@ export default function MantenimientoPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="bg-blue-50 text-blue-600 border border-blue-100 text-xs font-extrabold uppercase px-2 py-0.5 rounded-md tracking-wider">
+            <span className="bg-brand-50 text-brand-600 border border-brand-100 text-xs font-extrabold uppercase px-2 py-0.5 rounded-md tracking-wider">
               Mantenimiento y Piezas
             </span>
           </div>
@@ -780,7 +781,7 @@ export default function MantenimientoPage() {
           onClick={() => setActiveTab("registrar")}
           className={`flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all cursor-pointer ${
             activeTab === "registrar"
-              ? "bg-blue-600 text-white shadow-md shadow-blue-100"
+              ? "bg-brand-600 text-white shadow-md shadow-brand-100"
               : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
           }`}
         >
@@ -791,18 +792,18 @@ export default function MantenimientoPage() {
           onClick={() => setActiveTab("estado")}
           className={`flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all cursor-pointer ${
             activeTab === "estado"
-              ? "bg-blue-600 text-white shadow-md shadow-blue-100"
+              ? "bg-brand-600 text-white shadow-md shadow-brand-100"
               : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
           }`}
         >
           <ShieldAlert size={14} />
-          <span>Salud de Cañones (Piezas)</span>
+          <span>Salud de Equipos (Piezas)</span>
         </button>
         <button
           onClick={() => setActiveTab("historial")}
           className={`flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all cursor-pointer ${
             activeTab === "historial"
-              ? "bg-blue-600 text-white shadow-md shadow-blue-100"
+              ? "bg-brand-600 text-white shadow-md shadow-brand-100"
               : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
           }`}
         >
@@ -813,7 +814,7 @@ export default function MantenimientoPage() {
           onClick={() => setActiveTab("catalogo")}
           className={`flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all cursor-pointer ${
             activeTab === "catalogo"
-              ? "bg-blue-600 text-white shadow-md shadow-blue-100"
+              ? "bg-brand-600 text-white shadow-md shadow-brand-100"
               : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
           }`}
         >
@@ -821,8 +822,8 @@ export default function MantenimientoPage() {
           <span>Catálogo de Piezas</span>
         </button>
         <Link
-          href="/canones/despiece?from=mantenimiento"
-          className="flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all cursor-pointer bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 hover:text-blue-600 hover:border-blue-200"
+          href="/equipos/despiece?from=mantenimiento"
+          className="flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all cursor-pointer bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 hover:text-brand-600 hover:border-brand-200"
         >
           <Crosshair size={14} />
           <span>Diagrama & Despiece</span>
@@ -837,7 +838,7 @@ export default function MantenimientoPage() {
             {/* Formulario Izquierda (Header) */}
             <div className="lg:col-span-1 bg-white p-5 rounded-2xl border border-slate-100 shadow-xs space-y-4">
               <h3 className="text-base font-black text-slate-800 border-b border-slate-100 pb-2 flex items-center gap-2">
-                <Info size={16} className="text-blue-500" />
+                <Info size={16} className="text-brand-500" />
                 <span>Datos Generales</span>
               </h3>
               
@@ -857,13 +858,13 @@ export default function MantenimientoPage() {
                   </div>
 
                   <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
-                    Seleccionar Cañón
+                    Seleccionar Equipo
                   </label>
                   <SearchableSelect
-                    value={regCanonId}
-                    onChange={setRegCanonId}
-                    options={canonesFiltradosRegistro}
-                    placeholder={regUbicacionId ? "-- Seleccionar Cañón --" : "-- Seleccione Ubicación Primero --"}
+                    value={regEquipoId}
+                    onChange={setRegEquipoId}
+                    options={equiposFiltradosRegistro}
+                    placeholder={regUbicacionId ? "-- Seleccionar Equipo --" : "-- Seleccione Ubicación Primero --"}
                   />
                 </div>
 
@@ -894,7 +895,7 @@ export default function MantenimientoPage() {
                     type="date"
                     value={regFecha}
                     onChange={(e) => setRegFecha(e.target.value)}
-                    className="w-full text-sm font-semibold px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:border-blue-500 focus:bg-white transition-all"
+                    className="w-full text-sm font-semibold px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:border-brand-500 focus:bg-white transition-all"
                     required
                   />
                 </div>
@@ -908,7 +909,7 @@ export default function MantenimientoPage() {
                     onChange={(e) => setRegObservacion(e.target.value)}
                     rows={4}
                     placeholder="Escriba comentarios generales sobre el mantenimiento..."
-                    className="w-full text-sm font-medium px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:border-blue-500 focus:bg-white transition-all resize-none"
+                    className="w-full text-sm font-medium px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:border-brand-500 focus:bg-white transition-all resize-none"
                   />
                 </div>
 
@@ -919,7 +920,7 @@ export default function MantenimientoPage() {
                     className={`w-full py-2.5 px-4 rounded-xl text-sm font-bold text-white shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer ${
                       guardandoMantenimiento || regPiezasInstaladas.length === 0
                         ? "bg-slate-300 shadow-none cursor-not-allowed"
-                        : "bg-blue-600 hover:bg-blue-700 shadow-blue-100"
+                        : "bg-brand-600 hover:bg-brand-700 shadow-brand-100"
                     }`}
                   >
                     {guardandoMantenimiento ? "Guardando..." : "Guardar Mantenimiento"}
@@ -928,23 +929,23 @@ export default function MantenimientoPage() {
                     Técnico responsable: <span className="font-bold text-slate-600">{user}</span>
                   </p>
 
-                  {esAdmin && canones.length > 0 && (
+                  {esAdmin && equipos.length > 0 && (
                     <div className="flex items-center justify-between border-t border-slate-100 mt-3 pt-3">
                       <button
                         type="button"
-                        onClick={irAlCanonAnterior}
-                        className="flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-blue-600 transition-colors p-1 px-2 rounded-lg hover:bg-slate-50 cursor-pointer"
+                        onClick={irAlEquipoAnterior}
+                        className="flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-brand-600 transition-colors p-1 px-2 rounded-lg hover:bg-slate-50 cursor-pointer"
                       >
                         <ChevronLeft size={16} />
                         <span>Anterior</span>
                       </button>
                       <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                        Cañones ({canones.findIndex((c) => c.id.toString() === regCanonId) + 1} / {canones.length})
+                        Equipos ({equipos.findIndex((c) => c.id.toString() === regEquipoId) + 1} / {equipos.length})
                       </span>
                       <button
                         type="button"
-                        onClick={irAlSiguienteCanon}
-                        className="flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-blue-600 transition-colors p-1 px-2 rounded-lg hover:bg-slate-50 cursor-pointer"
+                        onClick={irAlSiguienteEquipo}
+                        className="flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-brand-600 transition-colors p-1 px-2 rounded-lg hover:bg-slate-50 cursor-pointer"
                       >
                         <span>Siguiente</span>
                         <ChevronRight size={16} />
@@ -959,12 +960,12 @@ export default function MantenimientoPage() {
             <div className="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-100 shadow-xs space-y-4">
               <h3 className="text-base font-black text-slate-800 border-b border-slate-100 pb-2 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Layers size={16} className="text-blue-500" />
+                  <Layers size={16} className="text-brand-500" />
                   <span>Intervención Detallada de Piezas</span>
                 </div>
-                {esAdmin && regCanonId && regPiezasInstaladas.length > 0 && (
+                {esAdmin && regEquipoId && regPiezasInstaladas.length > 0 && (
                   <button
-                    onClick={() => inicializarPiezasCanon(Number(regCanonId), "registro")}
+                    onClick={() => inicializarPiezasEquipo(Number(regEquipoId), "registro")}
                     className="px-2.5 py-1 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold rounded-lg transition-all"
                   >
                     Sincronizar Catálogo
@@ -972,30 +973,30 @@ export default function MantenimientoPage() {
                 )}
               </h3>
 
-              {!regCanonId ? (
+              {!regEquipoId ? (
                 <div className="flex flex-col items-center justify-center min-h-[30vh] text-slate-400 text-center p-6 border border-dashed border-slate-200 rounded-2xl">
                   <Wrench size={32} className="text-slate-300 mb-2 animate-bounce" />
-                  <p className="text-sm font-bold">Seleccione un cañón a la izquierda para cargar sus piezas</p>
-                  <p className="text-xs text-slate-400 mt-1">El listado de piezas se cargará automáticamente según el modelo del cañón.</p>
+                  <p className="text-sm font-bold">Seleccione un equipo a la izquierda para cargar sus piezas</p>
+                  <p className="text-xs text-slate-400 mt-1">El listado de piezas se cargará automáticamente según el modelo del equipo.</p>
                 </div>
               ) : cargandoRegPiezas ? (
                 <div className="flex flex-col items-center justify-center min-h-[30vh] text-slate-400">
-                  <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-2" />
+                  <div className="w-8 h-8 border-4 border-brand-500 border-t-transparent rounded-full animate-spin mb-2" />
                   <p className="text-sm font-bold">Cargando piezas del equipo...</p>
                 </div>
               ) : regPiezasInstaladas.length === 0 ? (
                 <div className="flex flex-col items-center justify-center min-h-[30vh] text-slate-400 text-center p-6 border border-dashed border-slate-200 rounded-2xl space-y-3">
                   <AlertTriangle size={32} className="text-amber-500" />
                   <div>
-                    <p className="text-sm font-bold text-slate-700">Este cañón no tiene piezas instaladas/sincronizadas</p>
+                    <p className="text-sm font-bold text-slate-700">Este equipo no tiene piezas instaladas/sincronizadas</p>
                     <p className="text-xs text-slate-400 mt-1 max-w-sm">
                       Para registrar un mantenimiento, primero debemos mapear las piezas de su catálogo.
                     </p>
                   </div>
                   {esAdmin && (
                     <button
-                      onClick={() => inicializarPiezasCanon(Number(regCanonId), "registro")}
-                      className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-md cursor-pointer transition-all"
+                      onClick={() => inicializarPiezasEquipo(Number(regEquipoId), "registro")}
+                      className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-sm font-bold shadow-md cursor-pointer transition-all"
                     >
                       Inicializar Piezas del Catálogo
                     </button>
@@ -1003,9 +1004,9 @@ export default function MantenimientoPage() {
                 </div>
               ) : (
                 <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
-                  <div className="bg-blue-50/50 border border-blue-100 rounded-xl p-3 flex gap-2.5 items-start">
-                    <Info size={16} className="text-blue-500 shrink-0 mt-0.5" />
-                    <p className="text-xs text-blue-700 leading-normal">
+                  <div className="bg-brand-50/50 border border-brand-100 rounded-xl p-3 flex gap-2.5 items-start">
+                    <Info size={16} className="text-brand-500 shrink-0 mt-0.5" />
+                    <p className="text-xs text-brand-700 leading-normal">
                       <strong>Nota sobre la acción "Cambio":</strong> Si selecciona "Cambio" en una pieza, el sistema dará de baja la pieza actual y registrará una nueva con fecha de instalación actual, reiniciando su conteo de vida útil automáticamente al guardar este formulario.
                     </p>
                   </div>
@@ -1019,7 +1020,7 @@ export default function MantenimientoPage() {
                           key={pieza.id}
                           className={`p-3 rounded-xl border transition-all ${
                             seleccion.accion !== "ninguna"
-                              ? "bg-slate-50/80 border-blue-300 shadow-xs"
+                              ? "bg-slate-50/80 border-brand-300 shadow-xs"
                               : "bg-white border-slate-100 hover:border-slate-200"
                           }`}
                         >
@@ -1055,8 +1056,8 @@ export default function MantenimientoPage() {
                                   seleccion.accion === "cambio"
                                     ? "bg-emerald-50 border-emerald-300 text-emerald-700 focus:border-emerald-500"
                                     : seleccion.accion !== "ninguna"
-                                    ? "bg-blue-50 border-blue-300 text-blue-700 focus:border-blue-500"
-                                    : "bg-white border-slate-200 focus:border-blue-500"
+                                    ? "bg-brand-50 border-brand-300 text-brand-700 focus:border-brand-500"
+                                    : "bg-white border-slate-200 focus:border-brand-500"
                                 }`}
                               >
                                 <option value="ninguna">Ninguna acción</option>
@@ -1082,7 +1083,7 @@ export default function MantenimientoPage() {
                                   })
                                 }
                                 placeholder="Observación específica de esta pieza (ej. Se detectó desgaste leve)..."
-                                className="w-full text-xs font-medium px-3 py-1.5 border border-slate-200 bg-white rounded-lg focus:outline-none focus:border-blue-400 focus:bg-white transition-all"
+                                className="w-full text-xs font-medium px-3 py-1.5 border border-slate-200 bg-white rounded-lg focus:outline-none focus:border-brand-500 focus:bg-white transition-all"
                               />
                             </div>
                           )}
@@ -1096,14 +1097,14 @@ export default function MantenimientoPage() {
           </div>
         )}
 
-        {/* PESTAÑA: ESTADO DE CAÑONES (PIEZAS) */}
+        {/* PESTAÑA: ESTADO DE EQUIPOS (PIEZAS) */}
         {activeTab === "estado" && (
           <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs space-y-6">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
               <div className="flex items-center gap-2">
-                <ListFilter size={18} className="text-blue-500" />
+                <ListFilter size={18} className="text-brand-500" />
                 <h3 className="text-base font-black text-slate-800">
-                  Estado de Vida Útil de Piezas por Cañón
+                  Estado de Vida Útil de Piezas por Equipo
                 </h3>
               </div>
 
@@ -1117,15 +1118,15 @@ export default function MantenimientoPage() {
                 />
 
                 <SearchableSelect
-                  value={estadoCanonId}
-                  onChange={setEstadoCanonId}
-                  options={canonesFiltradosEstado}
-                  placeholder={estadoUbicacionId ? "-- Seleccionar Cañón --" : "-- Ubicación primero --"}
+                  value={estadoEquipoId}
+                  onChange={setEstadoEquipoId}
+                  options={equiposFiltradosEstado}
+                  placeholder={estadoUbicacionId ? "-- Seleccionar Equipo --" : "-- Ubicación primero --"}
                 />
 
-                {esAdmin && estadoCanonId && estadoPiezas.length > 0 && (
+                {esAdmin && estadoEquipoId && estadoPiezas.length > 0 && (
                   <button
-                    onClick={() => inicializarPiezasCanon(Number(estadoCanonId), "estado")}
+                    onClick={() => inicializarPiezasEquipo(Number(estadoEquipoId), "estado")}
                     className="px-3 py-1.5 text-sm bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold rounded-lg transition-all"
                   >
                     Sincronizar Piezas
@@ -1134,32 +1135,32 @@ export default function MantenimientoPage() {
               </div>
             </div>
 
-            {!estadoCanonId ? (
+            {!estadoEquipoId ? (
               <div className="flex flex-col items-center justify-center min-h-[35vh] text-slate-400 text-center p-6">
                 <ShieldAlert size={36} className="text-slate-300 mb-2" />
-                <p className="text-sm font-bold">Seleccione un cañón arriba para visualizar sus componentes activos</p>
+                <p className="text-sm font-bold">Seleccione un equipo arriba para visualizar sus componentes activos</p>
                 <p className="text-xs text-slate-400 mt-0.5">
                   Podrá revisar la vida útil restante, fecha de instalación y alertas de desgaste preventivas.
                 </p>
               </div>
             ) : cargandoEstadoPiezas ? (
               <div className="flex flex-col items-center justify-center min-h-[35vh] text-slate-400">
-                <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-2" />
+                <div className="w-8 h-8 border-4 border-brand-500 border-t-transparent rounded-full animate-spin mb-2" />
                 <p className="text-sm font-bold">Evaluando estado de componentes...</p>
               </div>
             ) : estadoPiezas.length === 0 ? (
               <div className="flex flex-col items-center justify-center min-h-[35vh] text-slate-400 text-center p-6 space-y-3">
                 <AlertTriangle size={32} className="text-amber-500" />
                 <div>
-                  <p className="text-sm font-bold text-slate-700">Este cañón no tiene ninguna pieza instalada</p>
+                  <p className="text-sm font-bold text-slate-700">Este equipo no tiene ninguna pieza instalada</p>
                   <p className="text-xs text-slate-400 mt-1 max-w-sm">
                     No hay registro de piezas para calcular vida útil. Proceda a inicializarlas usando el botón inferior.
                   </p>
                 </div>
                 {esAdmin && (
                   <button
-                    onClick={() => inicializarPiezasCanon(Number(estadoCanonId), "estado")}
-                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-md cursor-pointer transition-all"
+                    onClick={() => inicializarPiezasEquipo(Number(estadoEquipoId), "estado")}
+                    className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-sm font-bold shadow-md cursor-pointer transition-all"
                   >
                     Inicializar Piezas del Catálogo
                   </button>
@@ -1248,7 +1249,7 @@ export default function MantenimientoPage() {
           <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs space-y-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
               <h3 className="text-base font-black text-slate-800 flex items-center gap-2">
-                <History size={18} className="text-blue-500" />
+                <History size={18} className="text-brand-500" />
                 <span>Historial de Intervenciones</span>
               </h3>
               
@@ -1256,7 +1257,7 @@ export default function MantenimientoPage() {
                 onClick={() => setMostrarFiltrosHistorial(!mostrarFiltrosHistorial)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                   mostrarFiltrosHistorial
-                    ? "bg-blue-50 border-blue-200 text-blue-700 shadow-xs"
+                    ? "bg-brand-50 border-brand-200 text-brand-700 shadow-xs"
                     : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
                 }`}
               >
@@ -1270,12 +1271,12 @@ export default function MantenimientoPage() {
               <div className="bg-slate-50/70 p-4 rounded-2xl border border-slate-200/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end animate-in fade-in slide-in-from-top-2 duration-200">
                 <div>
                   <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
-                    Filtrar por Cañón
+                    Filtrar por Equipo
                   </label>
                   <SearchableSelect
-                    value={filtroHistorialCanonId}
-                    onChange={setFiltroHistorialCanonId}
-                    options={canones}
+                    value={filtroHistorialEquipoId}
+                    onChange={setFiltroHistorialEquipoId}
+                    options={equipos}
                     placeholder="-- Todos --"
                   />
                 </div>
@@ -1315,7 +1316,7 @@ export default function MantenimientoPage() {
                     type="date"
                     value={filtroHistorialFechaInicio}
                     onChange={(e) => setFiltroHistorialFechaInicio(e.target.value)}
-                    className="w-full text-xs font-semibold px-2 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-blue-500 transition-all h-[38px]"
+                    className="w-full text-xs font-semibold px-2 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-brand-500 transition-all h-[38px]"
                   />
                 </div>
                 <div>
@@ -1326,7 +1327,7 @@ export default function MantenimientoPage() {
                     type="date"
                     value={filtroHistorialFechaFin}
                     onChange={(e) => setFiltroHistorialFechaFin(e.target.value)}
-                    className="w-full text-xs font-semibold px-2 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-blue-500 transition-all h-[38px]"
+                    className="w-full text-xs font-semibold px-2 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-brand-500 transition-all h-[38px]"
                   />
                 </div>
               </div>
@@ -1345,7 +1346,7 @@ export default function MantenimientoPage() {
 
             {cargandoHistorial ? (
               <div className="flex flex-col items-center justify-center min-h-[30vh] text-slate-400">
-                <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-2" />
+                <div className="w-8 h-8 border-4 border-brand-500 border-t-transparent rounded-full animate-spin mb-2" />
                 <p className="text-sm font-bold">Cargando bitácora de mantenimientos...</p>
               </div>
             ) : historialFiltrado.length === 0 ? (
@@ -1369,12 +1370,12 @@ export default function MantenimientoPage() {
                         className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 cursor-pointer hover:bg-slate-50/50 select-none"
                       >
                         <div className="flex items-center gap-3">
-                          <div className="bg-blue-50 text-blue-600 p-2 rounded-xl">
+                          <div className="bg-brand-50 text-brand-600 p-2 rounded-xl">
                             <Wrench size={18} />
                           </div>
                           <div>
                             <div className="flex items-center gap-2">
-                              <span className="text-sm font-black text-slate-800">Cañón: {m.canon.codigo}</span>
+                              <span className="text-sm font-black text-slate-800">Equipo: {m.equipo.codigo}</span>
                               <span className="bg-slate-100 text-slate-600 text-[11px] font-extrabold uppercase px-2 py-0.5 rounded">
                                 {m.tipo}
                               </span>
@@ -1390,13 +1391,13 @@ export default function MantenimientoPage() {
                                 {m.usuario.user}
                               </span>
                               <span>•</span>
-                              <span>Modelo: {m.canon.modelo.nombre}</span>
+                              <span>Modelo: {m.equipo.modelo.nombre}</span>
                             </div>
                           </div>
                         </div>
 
                         <div className="flex items-center gap-4">
-                          <span className="text-sm font-bold text-blue-600">
+                          <span className="text-sm font-bold text-brand-600">
                             {isExpanded ? "Ocultar Detalles" : "Ver Detalles"}
                           </span>
                         </div>
@@ -1423,7 +1424,7 @@ export default function MantenimientoPage() {
                             
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                               {m.detalles.map((d) => {
-                                let badgeColor = "bg-blue-100 text-blue-700";
+                                let badgeColor = "bg-brand-100 text-brand-700";
                                 if (d.accion === "cambio") badgeColor = "bg-emerald-100 text-emerald-700";
                                 if (d.accion === "limpieza") badgeColor = "bg-indigo-100 text-indigo-700";
                                 if (d.accion === "reparacion") badgeColor = "bg-amber-100 text-amber-700";
@@ -1473,14 +1474,14 @@ export default function MantenimientoPage() {
             {esAdmin && (
               <div className="lg:col-span-1 bg-white p-5 rounded-2xl border border-slate-100 shadow-xs space-y-4">
                 <h3 className="text-base font-black text-slate-800 border-b border-slate-100 pb-2 flex items-center gap-2">
-                  <Settings size={16} className="text-blue-500" />
+                  <Settings size={16} className="text-brand-500" />
                   <span>{editPiezaId ? "Editar Pieza del Catálogo" : "Agregar Pieza al Catálogo"}</span>
                 </h3>
 
                 <form onSubmit={handleGuardarPieza} className="space-y-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
-                      Modelo de Cañón
+                      Modelo de Equipo
                     </label>
                     <GenericSelect
                       value={nuevaPiezaModeloId}
@@ -1500,7 +1501,7 @@ export default function MantenimientoPage() {
                       value={nuevaPiezaNombre}
                       onChange={(e) => setNuevaPiezaNombre(e.target.value)}
                       placeholder="Ej. RESORTE DE VÁLVULA DE ESCAPE"
-                      className="w-full text-sm font-semibold px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:border-blue-500 focus:bg-white transition-all"
+                      className="w-full text-sm font-semibold px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:border-brand-500 focus:bg-white transition-all"
                       required
                     />
                   </div>
@@ -1514,7 +1515,7 @@ export default function MantenimientoPage() {
                       value={nuevaPiezaCodigo}
                       onChange={(e) => setNuevaPiezaCodigo(e.target.value)}
                       placeholder="Ej. 2CAR-MO-VED-A"
-                      className="w-full text-sm font-semibold px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:border-blue-500 focus:bg-white transition-all"
+                      className="w-full text-sm font-semibold px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:border-brand-500 focus:bg-white transition-all"
                       required
                     />
                   </div>
@@ -1529,7 +1530,7 @@ export default function MantenimientoPage() {
                         value={nuevaPiezaItem}
                         onChange={(e) => setNuevaPiezaItem(e.target.value)}
                         placeholder="Ej. 1"
-                        className="w-full text-sm font-semibold px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:border-blue-500 focus:bg-white transition-all"
+                        className="w-full text-sm font-semibold px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:border-brand-500 focus:bg-white transition-all"
                       />
                     </div>
                     <div>
@@ -1541,7 +1542,7 @@ export default function MantenimientoPage() {
                         value={nuevaPiezaDuracion}
                         onChange={(e) => setNuevaPiezaDuracion(e.target.value)}
                         placeholder="Ej. 60"
-                        className="w-full text-sm font-semibold px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:border-blue-500 focus:bg-white transition-all"
+                        className="w-full text-sm font-semibold px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:border-brand-500 focus:bg-white transition-all"
                       />
                     </div>
                   </div>
@@ -1568,7 +1569,7 @@ export default function MantenimientoPage() {
                       className={`py-2 px-4 rounded-xl text-sm font-bold text-white shadow-md transition-all flex items-center justify-center gap-1 cursor-pointer ${
                         editPiezaId ? "w-1/2" : "w-full"
                       } ${
-                        guardandoPieza ? "bg-slate-300 shadow-none cursor-not-allowed" : "bg-blue-600 hover:bg-blue-700 shadow-blue-100"
+                        guardandoPieza ? "bg-slate-300 shadow-none cursor-not-allowed" : "bg-brand-600 hover:bg-brand-700 shadow-brand-100"
                       }`}
                     >
                       <Plus size={14} />
@@ -1583,7 +1584,7 @@ export default function MantenimientoPage() {
             <div className={`${esAdmin ? "lg:col-span-2" : "lg:col-span-3"} bg-white p-5 rounded-2xl border border-slate-100 shadow-xs space-y-4`}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-2">
                 <h3 className="text-base font-black text-slate-800 flex items-center gap-2">
-                  <BookOpen size={16} className="text-blue-500" />
+                  <BookOpen size={16} className="text-brand-500" />
                   <span>Maestro de Piezas del Catálogo</span>
                 </h3>
 
@@ -1600,7 +1601,7 @@ export default function MantenimientoPage() {
                   <select
                     value={filtroModeloId}
                     onChange={(e) => setFiltroModeloId(e.target.value)}
-                    className="text-xs font-semibold px-2 py-1.5 border border-slate-200 rounded-lg bg-slate-50 focus:outline-none focus:border-blue-500 focus:bg-white transition-all cursor-pointer"
+                    className="text-xs font-semibold px-2 py-1.5 border border-slate-200 rounded-lg bg-slate-50 focus:outline-none focus:border-brand-500 focus:bg-white transition-all cursor-pointer"
                   >
                     <option value="">Filtrar modelo (Todos)</option>
                     {modelos.map((m) => (
@@ -1614,7 +1615,7 @@ export default function MantenimientoPage() {
 
               {cargandoCatalogo ? (
                 <div className="flex flex-col items-center justify-center min-h-[30vh] text-slate-400">
-                  <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-2" />
+                  <div className="w-8 h-8 border-4 border-brand-500 border-t-transparent rounded-full animate-spin mb-2" />
                   <p className="text-sm font-bold">Cargando catálogo maestro...</p>
                 </div>
               ) : catalogoPiezas.length === 0 ? (
@@ -1664,7 +1665,7 @@ export default function MantenimientoPage() {
                               <div className="flex items-center justify-end gap-2">
                                 <button
                                   onClick={() => iniciarEditarPieza(pieza)}
-                                  className="p-1 hover:bg-slate-100 text-slate-500 hover:text-blue-600 rounded transition-colors cursor-pointer"
+                                  className="p-1 hover:bg-slate-100 text-slate-500 hover:text-brand-600 rounded transition-colors cursor-pointer"
                                   title="Editar Pieza"
                                 >
                                   <Settings size={14} />

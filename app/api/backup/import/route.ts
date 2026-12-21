@@ -1,37 +1,50 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { normalizarBackup } from "@/lib/backup";
+import type { Prisma } from "@/app/generated/prisma/client";
 
 // Función para manejar la solicitud POST de importación de backup
 export async function POST(request: Request) {
   try {
-    const data = await request.json();
+    const recibido = await request.json();
 
-    // Validar estructura básica
-    if (!data.usuarios || !data.ubicaciones || !data.canones) {
+    // Validar estructura básica (acepta respaldos anteriores, con "canones")
+    if (!recibido.usuarios || !recibido.ubicaciones || !(recibido.equipos || recibido.canones)) {
       return NextResponse.json(
         { message: "Formato de backup inválido" },
         { status: 400 },
       );
     }
+    const data = normalizarBackup(recibido);
 
     // Iniciar una transacción para asegurar que todas las operaciones se realicen correctamente (si una falla, se revierte todo)
     await prisma.$transaction(async (tx) => {
       // 1. Eliminar todo en orden inverso de claves foráneas
-      await (tx as any).despieceCoordenadas.deleteMany();
+      await tx.despieceCoordenadas.deleteMany();
       await tx.checklistItemPieza.deleteMany();
       await tx.mantenimientoDetalle.deleteMany();
       await tx.mantenimientos.deleteMany();
-      await tx.canonPiezaInstalada.deleteMany();
+      await tx.equipoPiezaInstalada.deleteMany();
       await tx.piezas.deleteMany();
       await tx.alertasConfig.deleteMany();
       await tx.respuestasChecklist.deleteMany();
       await tx.inspecciones.deleteMany();
+      await tx.hojaVidaRegistroItem.deleteMany();
+      await tx.hojaVidaRegistroCampo.deleteMany();
+      await tx.hojaVidaRegistroFalla.deleteMany();
+      await tx.hojaVidaRegistro.deleteMany();
+      await tx.hojaVidaItem.deleteMany();
+      await tx.hojaVidaSeccion.deleteMany();
+      await tx.hojaVidaCampo.deleteMany();
+      await tx.hojaVidaFalla.deleteMany();
+      await tx.hojaVidaPlantilla.deleteMany();
       await tx.jornadasInspeccion.deleteMany();
       await tx.ubicacionChecklist.deleteMany();
-      await tx.canones.deleteMany();
+      await tx.equipo.deleteMany();
       await tx.columnMapping.deleteMany();
       await tx.checklistItems.deleteMany();
       await tx.modelos.deleteMany();
+      await tx.tipoEquipo.deleteMany();
       await tx.ubicaciones.deleteMany();
       await tx.usuarios.deleteMany();
 
@@ -42,6 +55,9 @@ export async function POST(request: Request) {
       if (data.ubicaciones && data.ubicaciones.length > 0) {
         await tx.ubicaciones.createMany({ data: data.ubicaciones });
       }
+      if (data.tiposEquipo.length > 0) {
+        await tx.tipoEquipo.createMany({ data: data.tiposEquipo });
+      }
       if (data.modelos && data.modelos.length > 0) {
         await tx.modelos.createMany({ data: data.modelos });
       }
@@ -51,9 +67,30 @@ export async function POST(request: Request) {
       if (data.columnMapping && data.columnMapping.length > 0) {
         await tx.columnMapping.createMany({ data: data.columnMapping });
       }
-      if (data.canones && data.canones.length > 0) {
-        await tx.canones.createMany({ data: data.canones });
+      if (data.equipos && data.equipos.length > 0) {
+        await tx.equipo.createMany({ data: data.equipos });
       }
+      // Hoja de vida: plantillas por tipo y registros por equipo
+      // Devuelve el mismo tipo de fila recibido, con los campos de fecha convertidos
+      const conFechas = <T,>(filas: T[] | undefined, campos: string[]): T[] =>
+        (filas ?? []).map((f) => {
+          const copia = { ...f } as Record<string, unknown>;
+          for (const c of campos) if (copia[c]) copia[c] = new Date(String(copia[c]));
+          return copia as T;
+        });
+      const hv = {
+        plantillas: conFechas<Prisma.HojaVidaPlantillaCreateManyInput>(data.hojaVidaPlantillas, ["createdAt", "updatedAt"]),
+        registros: conFechas<Prisma.HojaVidaRegistroCreateManyInput>(data.hojaVidaRegistros, ["fecha", "hora", "createdAt", "updatedAt"]),
+      };
+      if (hv.plantillas.length > 0) await tx.hojaVidaPlantilla.createMany({ data: hv.plantillas });
+      if (data.hojaVidaSecciones?.length) await tx.hojaVidaSeccion.createMany({ data: data.hojaVidaSecciones });
+      if (data.hojaVidaItems?.length) await tx.hojaVidaItem.createMany({ data: data.hojaVidaItems });
+      if (data.hojaVidaCampos?.length) await tx.hojaVidaCampo.createMany({ data: data.hojaVidaCampos });
+      if (data.hojaVidaFallas?.length) await tx.hojaVidaFalla.createMany({ data: data.hojaVidaFallas });
+      if (hv.registros.length > 0) await tx.hojaVidaRegistro.createMany({ data: hv.registros });
+      if (data.hojaVidaRegistroItems?.length) await tx.hojaVidaRegistroItem.createMany({ data: data.hojaVidaRegistroItems });
+      if (data.hojaVidaRegistroCampos?.length) await tx.hojaVidaRegistroCampo.createMany({ data: data.hojaVidaRegistroCampos });
+      if (data.hojaVidaRegistroFallas?.length) await tx.hojaVidaRegistroFalla.createMany({ data: data.hojaVidaRegistroFallas });
       if (data.alertasConfig && data.alertasConfig.length > 0) {
         await tx.alertasConfig.createMany({ data: data.alertasConfig });
       }
@@ -96,13 +133,13 @@ export async function POST(request: Request) {
         }));
         await tx.piezas.createMany({ data: mappedPiezas });
       }
-      if (data.canonPiezaInstalada && data.canonPiezaInstalada.length > 0) {
-        const mappedInstaladas = data.canonPiezaInstalada.map((c: any) => ({
+      if (data.equipoPiezaInstalada && data.equipoPiezaInstalada.length > 0) {
+        const mappedInstaladas = data.equipoPiezaInstalada.map((c: any) => ({
           ...c,
           fechaInstalacion: new Date(c.fechaInstalacion),
           createdAt: c.createdAt ? new Date(c.createdAt) : new Date(),
         }));
-        await tx.canonPiezaInstalada.createMany({ data: mappedInstaladas });
+        await tx.equipoPiezaInstalada.createMany({ data: mappedInstaladas });
       }
       if (data.mantenimientos && data.mantenimientos.length > 0) {
         const mappedMants = data.mantenimientos.map((m: any) => ({
@@ -133,23 +170,30 @@ export async function POST(request: Request) {
           createdAt: d.createdAt ? new Date(d.createdAt) : new Date(),
           updatedAt: d.updatedAt ? new Date(d.updatedAt) : new Date(),
         }));
-        await (tx as any).despieceCoordenadas.createMany({ data: mappedDespiece });
+        await tx.despieceCoordenadas.createMany({ data: mappedDespiece });
       }
 
       // 3. Resetear las secuencias de auto-incremento (SERIAL) de Postgres
       const tablesToReset = [
         "Usuarios",
         "Ubicaciones",
+        "TipoEquipo",
         "Modelos",
         "ChecklistItems",
         "ColumnMapping",
-        "Canones",
+        "Equipo",
+        "HojaVidaPlantilla",
+        "HojaVidaSeccion",
+        "HojaVidaItem",
+        "HojaVidaCampo",
+        "HojaVidaFalla",
+        "HojaVidaRegistro",
         "AlertasConfig",
         "JornadasInspeccion",
         "Inspecciones",
         "RespuestasChecklist",
         "Piezas",
-        "CanonPiezaInstalada",
+        "EquipoPiezaInstalada",
         "Mantenimientos",
         "MantenimientoDetalle",
       ];

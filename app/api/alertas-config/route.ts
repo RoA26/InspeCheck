@@ -1,21 +1,22 @@
 import { NextResponse } from "next/server";
+import { equipoIdDeQuery } from "@/lib/params";
 import prisma from "@/lib/prisma";
 
 // GET: Listar configuraciones de alertas
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
-    const canonId = url.searchParams.get("canonId");
+    const equipoId = equipoIdDeQuery(url.searchParams);
     const itemId = url.searchParams.get("itemId");
 
     const where: any = {};
-    if (canonId) where.canonId = Number(canonId);
+    if (equipoId) where.equipoId = Number(equipoId);
     if (itemId) where.itemId = Number(itemId);
 
     const configs = await prisma.alertasConfig.findMany({
       where,
       include: {
-        canon: {
+        equipo: {
           select: {
             id: true,
             codigo: true,
@@ -50,19 +51,21 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { canonId, itemId, valorFalla, critico, activo } = body;
+    const { itemId, valorFalla, critico, activo } = body;
+    // "canonId": nombre anterior, por si llega una pestaña con la versión previa
+    const equipoId = body.equipoId ?? body.canonId;
 
-    if (!canonId || !itemId || valorFalla === undefined) {
+    if (!equipoId || !itemId || valorFalla === undefined) {
       return NextResponse.json(
-        { message: "Los campos canonId, itemId y valorFalla son obligatorios" },
+        { message: "Los campos equipoId, itemId y valorFalla son obligatorios" },
         { status: 400 }
       );
     }
 
     const config = await prisma.alertasConfig.upsert({
       where: {
-        canonId_itemId: {
-          canonId: Number(canonId),
+        equipoId_itemId: {
+          equipoId: Number(equipoId),
           itemId: Number(itemId),
         },
       },
@@ -72,7 +75,7 @@ export async function POST(request: Request) {
         activo: activo ?? true,
       },
       create: {
-        canonId: Number(canonId),
+        equipoId: Number(equipoId),
         itemId: Number(itemId),
         valorFalla: String(valorFalla),
         critico: critico ?? false,

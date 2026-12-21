@@ -1,10 +1,15 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 
-export async function GET() {
+// GET /api/dashboard/stats (opcional: ?tipoEquipoId=1 para ver un solo tipo de equipo)
+export async function GET(request: Request) {
   try {
-    // 1. Obtener total de cañones
-    const totalCanones = await prisma.canones.count();
+    const tipoParam = new URL(request.url).searchParams.get("tipoEquipoId");
+    const tipoEquipoId = tipoParam ? Number(tipoParam) : undefined;
+    const filtroEquipo = tipoEquipoId ? { tipoEquipoId } : {};
+
+    // 1. Obtener total de equipos
+    const totalEquipos = await prisma.equipo.count({ where: filtroEquipo });
 
     // 2. Obtener jornadas de hoy
     const hoy = new Date();
@@ -18,15 +23,22 @@ export async function GET() {
     });
 
     // 3. Obtener todas las ubicaciones y modelos para mapeos si es necesario
-    const [ubicacionesCount, modelosCount] = await Promise.all([
+    const [ubicacionesCount, modelosCount, tiposEquipo] = await Promise.all([
       prisma.ubicaciones.count(),
-      prisma.modelos.count(),
+      prisma.modelos.count({ where: filtroEquipo }),
+      prisma.tipoEquipo.findMany({
+        where: { activo: true },
+        select: { id: true, nombre: true, icono: true },
+        orderBy: { nombre: "asc" },
+      }),
     ]);
 
-    // 4. Obtener todos los cañones con su última inspección
+    // 4. Obtener todos los equipos con su última inspección
     // para calcular la salud general, fallas activas y distribución
-    const canonesConInspecciones = await prisma.canones.findMany({
+    const equiposConInspecciones = await prisma.equipo.findMany({
+      where: filtroEquipo,
       include: {
+        tipoEquipo: { select: { nombre: true } },
         modelo: true,
         ubicacion: true,
         inspecciones: {
@@ -55,15 +67,15 @@ export async function GET() {
 
     const mapaConfigAlertas: Record<string, { valorFalla: string; critico: boolean }> = {};
     configAlertas.forEach((c) => {
-      mapaConfigAlertas[`${c.canonId}_${c.itemId}`] = {
+      mapaConfigAlertas[`${c.equipoId}_${c.itemId}`] = {
         valorFalla: c.valorFalla.toLowerCase().trim(),
         critico: c.critico,
       };
     });
 
     // Función unificada para determinar si una respuesta es una falla (respetando alertas personalizadas y criticidades)
-    const evaluarRespuestaEsFalla = (canonId: number, itemId: number, estado: string, criticoPorDefecto: boolean) => {
-      const key = `${canonId}_${itemId}`;
+    const evaluarRespuestaEsFalla = (equipoId: number, itemId: number, estado: string, criticoPorDefecto: boolean) => {
+      const key = `${equipoId}_${itemId}`;
       const config = mapaConfigAlertas[key];
       const est = estado.toLowerCase().trim();
 
@@ -85,11 +97,11 @@ export async function GET() {
     let saludables = 0;
     let enFalla = 0;
     let sinInspeccionar = 0;
-    const canonesConProblemas: any[] = [];
+    const equiposConProblemas: any[] = [];
     const fallasPorItem: Record<string, number> = {};
 
-    canonesConInspecciones.forEach((canon) => {
-      const ultimaInsp = canon.inspecciones[0];
+    equiposConInspecciones.forEach((equipo) => {
+      const ultimaInsp = equipo.inspecciones[0];
       if (!ultimaInsp) {
         sinInspeccionar++;
         return;
@@ -97,21 +109,22 @@ export async function GET() {
 
       // Filtrar respuestas que indican falla
       const fallas = ultimaInsp.respuestas.filter((resp) => 
-        evaluarRespuestaEsFalla(canon.id, resp.itemId, resp.estado, resp.item.critico)
+        evaluarRespuestaEsFalla(equipo.id, resp.itemId, resp.estado, resp.item.critico)
       );
 
       if (fallas.length > 0) {
         enFalla++;
-        canonesConProblemas.push({
-          id: canon.id,
-          codigo: canon.codigo,
-          modelo: canon.modelo.nombre,
-          ubicacion: canon.ubicacion.nombre,
+        equiposConProblemas.push({
+          id: equipo.id,
+          codigo: equipo.codigo,
+          tipoEquipo: equipo.tipoEquipo.nombre,
+          modelo: equipo.modelo.nombre,
+          ubicacion: equipo.ubicacion.nombre,
           fecha: ultimaInsp.createdAt,
           inspector: ultimaInsp.jornada.usuario.user,
           observacion: ultimaInsp.observacion,
           itemsFallidos: fallas.map(f => {
-            const key = `${canon.id}_${f.itemId}`;
+            const key = `${equipo.id}_${f.itemId}`;
             const config = mapaConfigAlertas[key];
             return {
               nombre: f.item.nombre,
@@ -139,13 +152,16 @@ export async function GET() {
       .slice(0, 5); // top 5 fallas
 
     // 5. Obtener las últimas 5 jornadas completadas o activas
+    // Con filtro de tipo: solo jornadas que inspeccionaron equipos de ese tipo, contando solo esos
     const ultimasJornadasRaw = await prisma.jornadasInspeccion.findMany({
+      where: tipoEquipoId ? { inspecciones: { some: { equipo: { tipoEquipoId } } } } : undefined,
       orderBy: { createdAt: "desc" },
       take: 5,
       include: {
         usuario: true,
         ubicacion: true,
         inspecciones: {
+          where: tipoEquipoId ? { equipo: { tipoEquipoId } } : undefined,
           include: {
             respuestas: {
               include: {
@@ -158,11 +174,11 @@ export async function GET() {
     });
 
     const ultimasJornadas = ultimasJornadasRaw.map(j => {
-      // Calcular cañones con fallas en esta jornada
+      // Calcular equipos con fallas en esta jornada
       let fallasDetectadas = 0;
       j.inspecciones.forEach(insp => {
         const tieneFallas = insp.respuestas.some(resp => 
-          evaluarRespuestaEsFalla(insp.canonId, resp.itemId, resp.estado, resp.item.critico)
+          evaluarRespuestaEsFalla(insp.equipoId, resp.itemId, resp.estado, resp.item.critico)
         );
         if (tieneFallas) fallasDetectadas++;
       });
@@ -175,14 +191,14 @@ export async function GET() {
         estado: j.estado,
         operador: j.usuario.user,
         ubicacion: j.ubicacion.nombre,
-        canonesInspeccionados: j.inspecciones.length,
+        equiposInspeccionados: j.inspecciones.length,
         fallasDetectadas
       };
     });
 
     // Calcular piezas vencidas (alerta de mantenimiento)
-    const piezasActivas = await prisma.canonPiezaInstalada.findMany({
-      where: { activa: true },
+    const piezasActivas = await prisma.equipoPiezaInstalada.findMany({
+      where: { activa: true, ...(tipoEquipoId ? { equipo: { tipoEquipoId } } : {}) },
       include: {
         pieza: true,
       },
@@ -210,7 +226,7 @@ export async function GET() {
 
     return NextResponse.json({
       kpi: {
-        totalCanones,
+        totalEquipos,
         saludables,
         enFalla,
         sinInspeccionar,
@@ -220,9 +236,10 @@ export async function GET() {
         totalModelos: modelosCount,
         piezasVencidas: piezasVencidasCount
       },
-      canonesConProblemas,
+      equiposConProblemas,
       fallasComunes,
-      ultimasJornadas
+      ultimasJornadas,
+      tiposEquipo
     });
   } catch (error: any) {
     return NextResponse.json(

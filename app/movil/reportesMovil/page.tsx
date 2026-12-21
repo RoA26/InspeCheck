@@ -60,9 +60,9 @@ type RespuestaChecklist = {
 
 type InspeccionDetail = {
   id: number;
-  canonId: number;
+  equipoId: number;
   observacion: string | null;
-  canon: {
+  equipo: {
     codigo: string;
     serie: string | null;
     modelo: {
@@ -170,14 +170,14 @@ export default function ReportesMovilPage() {
   };
 
   const renderBadgeRespuesta = (
-    canonId: number,
+    equipoId: number,
     itemId: number,
     estado: string,
     criticoPorDefecto: boolean,
   ) => {
     const est = estado.toLowerCase().trim();
     const config = configAlertas.find(
-      (c) => c.canonId === canonId && c.itemId === itemId,
+      (c) => c.equipoId === equipoId && c.itemId === itemId,
     );
 
     let esFalla = false;
@@ -293,10 +293,10 @@ export default function ReportesMovilPage() {
                 className="w-full px-4 py-3.5 flex items-center justify-between font-bold text-base text-slate-700 bg-slate-50/50 hover:bg-slate-50 transition-colors"
               >
                 <div className="flex items-center gap-1.5">
-                  <Filter size={16} className="text-blue-600" />
+                  <Filter size={16} className="text-brand-600" />
                   <span>Filtros de Búsqueda</span>
                 </div>
-                <span className="text-sm text-blue-600 font-bold bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
+                <span className="text-sm text-brand-600 font-bold bg-brand-50 px-2 py-0.5 rounded-full border border-brand-100">
                   {mostrarFiltros ? "Ocultar" : "Mostrar"}
                 </span>
               </button>
@@ -366,7 +366,7 @@ export default function ReportesMovilPage() {
                 <div className="flex flex-col items-center justify-center py-12 text-slate-400">
                   <RefreshCw
                     size={24}
-                    className="animate-spin text-blue-500 mb-2"
+                    className="animate-spin text-brand-500 mb-2"
                   />
                   <p className="text-base font-semibold">
                     Cargando historial...
@@ -381,11 +381,11 @@ export default function ReportesMovilPage() {
                   <div
                     key={j.id}
                     onClick={() => void verDetalleJornada(j)}
-                    className="bg-white p-4 rounded-xl border border-slate-100 shadow-xs hover:border-blue-200 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                    className="bg-white p-4 rounded-xl border border-slate-100 shadow-xs hover:border-brand-200 transition-colors flex items-center justify-between gap-3 cursor-pointer"
                   >
                     <div className="space-y-2 min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-blue-600 bg-blue-50 border border-blue-100 px-1.5 py-0.5 rounded uppercase leading-none">
+                        <span className="text-sm font-bold text-brand-600 bg-brand-50 border border-brand-100 px-1.5 py-0.5 rounded uppercase leading-none">
                           Jornada #{j.id}
                         </span>
                         <span
@@ -402,7 +402,7 @@ export default function ReportesMovilPage() {
                       </div>
 
                       <div className="flex items-center gap-1.5 text-base font-extrabold text-slate-800">
-                        <MapPin size={14} className="text-blue-500 shrink-0" />
+                        <MapPin size={14} className="text-brand-500 shrink-0" />
                         <span className="truncate">{j.ubicacion.nombre}</span>
                       </div>
 
@@ -516,17 +516,17 @@ export default function ReportesMovilPage() {
               />
             </div>
 
-            {/* Listado de Cañones e Inspecciones */}
+            {/* Listado de Equipos e Inspecciones */}
             <div className="space-y-4 seccion-imprimible">
               <h4 className="text-sm font-bold text-slate-400 uppercase tracking-wider block px-1">
-                Cañones Inspeccionados ({detallesInspecciones.length})
+                Equipos Inspeccionados ({detallesInspecciones.length})
               </h4>
 
               {cargandoDetalle ? (
                 <div className="flex flex-col items-center justify-center py-12 text-slate-400">
                   <RefreshCw
                     size={24}
-                    className="animate-spin text-blue-500 mb-2"
+                    className="animate-spin text-brand-500 mb-2"
                   />
                   <p className="text-base font-semibold">
                     Cargando detalles...
@@ -534,7 +534,7 @@ export default function ReportesMovilPage() {
                 </div>
               ) : detallesInspecciones.length === 0 ? (
                 <p className="text-base text-slate-400 italic text-center py-6 bg-white rounded-xl border border-slate-100 shadow-xs">
-                  No se registraron cañones en esta jornada.
+                  No se registraron equipos en esta jornada.
                 </p>
               ) : (
                 detallesInspecciones.map((insp) => (
@@ -542,19 +542,19 @@ export default function ReportesMovilPage() {
                     key={insp.id}
                     className="bg-white rounded-xl border border-slate-100 shadow-xs"
                   >
-                    {/* Cabecera Cañón - Sticky dentro del Scroll de la página */}
-                    <div className="sticky top-[48px] z-10 bg-blue-50/95 backdrop-blur-sm px-4 py-2.5 border-b border-slate-100 rounded-t-xl flex items-center justify-between gap-3">
+                    {/* Cabecera Equipo - Sticky dentro del Scroll de la página */}
+                    <div className="sticky top-[48px] z-10 bg-brand-50/95 backdrop-blur-sm px-4 py-2.5 border-b border-slate-100 rounded-t-xl flex items-center justify-between gap-3">
                       <div>
-                        <span className="text-xs font-bold text-blue-600 bg-blue-50 border border-blue-100 px-1.5 py-0.5 rounded mr-1.5 uppercase leading-none">
-                          {insp.canon.modelo.nombre}
+                        <span className="text-xs font-bold text-brand-600 bg-brand-50 border border-brand-100 px-1.5 py-0.5 rounded mr-1.5 uppercase leading-none">
+                          {insp.equipo.modelo.nombre}
                         </span>
                         <span className="font-extrabold text-lg text-slate-905">
-                          {insp.canon.codigo}
+                          {insp.equipo.codigo}
                         </span>
                       </div>
-                      {insp.canon.serie && (
+                      {insp.equipo.serie && (
                         <span className="text-sm font-semibold text-slate-400">
-                          S/N: {insp.canon.serie}
+                          S/N: {insp.equipo.serie}
                         </span>
                       )}
                     </div>
@@ -578,7 +578,7 @@ export default function ReportesMovilPage() {
                                 </span>
                                 <div className="shrink-0">
                                   {renderBadgeRespuesta(
-                                    insp.canonId,
+                                    insp.equipoId,
                                     resp.itemId,
                                     resp.estado,
                                     resp.item.critico,
@@ -604,11 +604,11 @@ export default function ReportesMovilPage() {
                         </div>
                       )}
 
-                      {/* Notas particulares del Cañón */}
+                      {/* Notas particulares del Equipo */}
                       {insp.observacion && (
                         <div className="border-t border-slate-50 pt-2.5 mt-2 bg-amber-50/10 p-2 rounded-lg border border-amber-100/50">
                           <span className="text-sm font-bold text-amber-700 uppercase tracking-wider block">
-                            Notas del Cañón
+                            Notas del Equipo
                           </span>
                           <p className="text-base text-slate-600 mt-0.5 leading-normal whitespace-pre-wrap">
                             {insp.observacion}

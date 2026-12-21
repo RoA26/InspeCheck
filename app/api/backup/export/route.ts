@@ -8,8 +8,9 @@ export async function GET() {
     const backupData = {
       usuarios: await prisma.usuarios.findMany(),
       ubicaciones: await prisma.ubicaciones.findMany(),
+      tiposEquipo: await prisma.tipoEquipo.findMany(),
       modelos: await prisma.modelos.findMany(),
-      canones: await prisma.canones.findMany(),
+      equipos: await prisma.equipo.findMany(),
       checklistItems: await prisma.checklistItems.findMany(),
       columnMapping: await prisma.columnMapping.findMany(),
       alertasConfig: await prisma.alertasConfig.findMany(),
@@ -18,11 +19,20 @@ export async function GET() {
       inspecciones: await prisma.inspecciones.findMany(),
       respuestasChecklist: await prisma.respuestasChecklist.findMany(),
       piezas: await prisma.piezas.findMany(),
-      canonPiezaInstalada: await prisma.canonPiezaInstalada.findMany(),
+      equipoPiezaInstalada: await prisma.equipoPiezaInstalada.findMany(),
       mantenimientos: await prisma.mantenimientos.findMany(),
       mantenimientoDetalle: await prisma.mantenimientoDetalle.findMany(),
       checklistItemPieza: await prisma.checklistItemPieza.findMany(),
-      despieceCoordenadas: await (prisma as any).despieceCoordenadas.findMany(),
+      hojaVidaPlantillas: await prisma.hojaVidaPlantilla.findMany(),
+      hojaVidaSecciones: await prisma.hojaVidaSeccion.findMany(),
+      hojaVidaItems: await prisma.hojaVidaItem.findMany(),
+      hojaVidaCampos: await prisma.hojaVidaCampo.findMany(),
+      hojaVidaFallas: await prisma.hojaVidaFalla.findMany(),
+      hojaVidaRegistros: await prisma.hojaVidaRegistro.findMany(),
+      hojaVidaRegistroItems: await prisma.hojaVidaRegistroItem.findMany(),
+      hojaVidaRegistroCampos: await prisma.hojaVidaRegistroCampo.findMany(),
+      hojaVidaRegistroFallas: await prisma.hojaVidaRegistroFalla.findMany(),
+      despieceCoordenadas: await prisma.despieceCoordenadas.findMany(),
     };
 
     return new Response(JSON.stringify(backupData, null, 2), {

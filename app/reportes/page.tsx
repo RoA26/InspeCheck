@@ -23,8 +23,14 @@ type Ubicacion = {
   nombre: string;
 };
 
+type TipoEquipo = {
+  id: number;
+  nombre: string;
+};
+
 type Jornada = {
   id: number;
+  tiposEquipoIds?: number[];
   usuarioId: number;
   ubicacionId: number;
   fecha: string;
@@ -55,11 +61,15 @@ type RespuestaChecklist = {
 
 type InspeccionDetail = {
   id: number;
-  canonId: number;
+  equipoId: number;
   observacion: string | null;
-  canon: {
+  equipo: {
     codigo: string;
     serie: string | null;
+    tipoEquipoId: number;
+    tipoEquipo: {
+      nombre: string;
+    };
     modelo: {
       nombre: string;
     };
@@ -70,11 +80,13 @@ type InspeccionDetail = {
 export default function ReportesPage() {
   const [jornadas, setJornadas] = useState<Jornada[]>([]);
   const [ubicaciones, setUbicaciones] = useState<Ubicacion[]>([]);
+  const [tiposEquipo, setTiposEquipo] = useState<TipoEquipo[]>([]);
   const [cargando, setCargando] = useState(true);
   const [mensajeError, setMensajeError] = useState("");
 
   // Filtros
   const [filtroUbicacion, setFiltroUbicacion] = useState("");
+  const [filtroTipo, setFiltroTipo] = useState("");
   const [filtroFechaDesde, setFiltroFechaDesde] = useState("");
   const [filtroFechaHasta, setFiltroFechaHasta] = useState("");
 
@@ -98,6 +110,9 @@ export default function ReportesPage() {
       const resUbi = await fetch("/api/ubicaciones");
       const dataUbi = await resUbi.json();
       setUbicaciones(dataUbi || []);
+
+      const resTipos = await fetch("/api/tipos-equipo?activos=true");
+      setTiposEquipo(resTipos.ok ? await resTipos.json() : []);
 
       // 3. Cargar configuraciones de alertas
       const resConf = await fetch("/api/alertas-config");
@@ -139,6 +154,11 @@ export default function ReportesPage() {
       return false;
     }
 
+    // Filtro por tipo de equipo inspeccionado
+    if (filtroTipo && !j.tiposEquipoIds?.includes(Number(filtroTipo))) {
+      return false;
+    }
+
     // Fecha de la jornada en formato YYYY-MM-DD directamente de la cadena serializada
     const fechaJornada = j.fecha.split("T")[0];
 
@@ -155,16 +175,22 @@ export default function ReportesPage() {
     return true;
   });
 
+  // En el detalle, solo los equipos del tipo filtrado
+  const inspeccionesVisibles = filtroTipo
+    ? detallesInspecciones.filter((i) => String(i.equipo.tipoEquipoId) === filtroTipo)
+    : detallesInspecciones;
+
   const limpiarFiltros = () => {
+    setFiltroTipo("");
     setFiltroUbicacion("");
     setFiltroFechaDesde("");
     setFiltroFechaHasta("");
   };
 
   // Renderizador de badge de respuesta de checklist considerando lógica de criticidad y alertas personalizadas
-  const renderBadgeRespuesta = (canonId: number, itemId: number, estado: string, criticoPorDefecto: boolean) => {
+  const renderBadgeRespuesta = (equipoId: number, itemId: number, estado: string, criticoPorDefecto: boolean) => {
     const est = estado.toLowerCase().trim();
-    const config = configAlertas.find(c => c.canonId === canonId && c.itemId === itemId);
+    const config = configAlertas.find(c => c.equipoId === equipoId && c.itemId === itemId);
 
     let esFalla = false;
     let critico = criticoPorDefecto;
@@ -223,11 +249,11 @@ export default function ReportesPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-            <FileText className="text-blue-600" size={32} />
+            <FileText className="text-brand-600" size={32} />
             Historial de Inspecciones
           </h1>
           <p className="text-base text-gray-500 mt-1">
-            Consulta y filtra el historial de jornadas de inspección y el estado de los cañones.
+            Consulta y filtra el historial de jornadas de inspección y el estado de los equipos.
           </p>
         </div>
 
@@ -247,13 +273,29 @@ export default function ReportesPage() {
       )}
 
       {/* Panel de Filtros */}
-      <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+      <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
+        <div>
+          <label className="block text-sm font-bold text-gray-400 uppercase mb-1.5">Tipo de equipo</label>
+          <select
+            value={filtroTipo}
+            onChange={(e) => setFiltroTipo(e.target.value)}
+            className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all text-sm font-semibold text-gray-700"
+          >
+            <option value="">Todos los tipos</option>
+            {tiposEquipo.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.nombre}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <div>
           <label className="block text-sm font-bold text-gray-400 uppercase mb-1.5">Ubicación</label>
           <select
             value={filtroUbicacion}
             onChange={(e) => setFiltroUbicacion(e.target.value)}
-            className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-sm font-semibold text-gray-700"
+            className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all text-sm font-semibold text-gray-700"
           >
             <option value="">Todas las ubicaciones</option>
             {ubicaciones.map((u) => (
@@ -272,7 +314,7 @@ export default function ReportesPage() {
               type="date"
               value={filtroFechaDesde}
               onChange={(e) => setFiltroFechaDesde(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-sm font-semibold text-gray-700"
+              className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all text-sm font-semibold text-gray-700"
             />
           </div>
         </div>
@@ -285,14 +327,14 @@ export default function ReportesPage() {
               type="date"
               value={filtroFechaHasta}
               onChange={(e) => setFiltroFechaHasta(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-sm font-semibold text-gray-700"
+              className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all text-sm font-semibold text-gray-700"
             />
           </div>
         </div>
 
         <button
           onClick={limpiarFiltros}
-          disabled={!filtroUbicacion && !filtroFechaDesde && !filtroFechaHasta}
+          disabled={!filtroTipo && !filtroUbicacion && !filtroFechaDesde && !filtroFechaHasta}
           className="w-full py-2 bg-gray-100 hover:bg-gray-200 disabled:opacity-40 disabled:hover:bg-gray-100 text-gray-600 font-bold rounded-xl transition-all text-sm flex items-center justify-center gap-1.5"
         >
           <X size={14} />
@@ -330,13 +372,13 @@ export default function ReportesPage() {
                 </tr>
               ) : (
                 jornadasFiltradas.map((j) => (
-                  <tr key={j.id} className="hover:bg-blue-50/20 transition-colors">
+                  <tr key={j.id} className="hover:bg-brand-50/20 transition-colors">
                     <td className="px-6 py-4 text-sm font-semibold text-gray-800">
                       {new Date(j.fecha).toLocaleDateString('es-ES', { timeZone: 'UTC' })} {j.horaInicio ? `- ${new Date(j.horaInicio).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ""}
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-1.5 text-sm font-bold text-gray-800">
-                        <MapPin size={14} className="text-blue-500" />
+                        <MapPin size={14} className="text-brand-500" />
                         {j.ubicacion.nombre}
                       </div>
                     </td>
@@ -363,7 +405,7 @@ export default function ReportesPage() {
                     <td className="px-6 py-4 text-right">
                       <button
                         onClick={() => void verDetalleJornada(j)}
-                        className="p-1.5 hover:bg-blue-50 text-blue-600 rounded-lg transition-all inline-flex items-center gap-1 text-sm font-bold"
+                        className="p-1.5 hover:bg-brand-50 text-brand-600 rounded-lg transition-all inline-flex items-center gap-1 text-sm font-bold"
                         title="Ver detalle de inspección"
                       >
                         <Eye size={16} />
@@ -389,7 +431,7 @@ export default function ReportesPage() {
             {/* Header del Panel */}
             <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50 no-print">
               <div>
-                <span className="text-[10px] font-bold text-blue-600 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                <span className="text-[10px] font-bold text-brand-600 bg-brand-50 border border-brand-100 px-2 py-0.5 rounded-md uppercase tracking-wider">
                   Reporte de Recorrido
                 </span>
                 <h3 className="text-lg font-black text-gray-900 mt-1">
@@ -455,37 +497,42 @@ export default function ReportesPage() {
                 )}
               </div>
 
-              {/* Listado de Cañones e Inspecciones */}
+              {/* Listado de Equipos e Inspecciones */}
               <div className="space-y-4">
                 <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">
-                  Cañones Inspeccionados ({detallesInspecciones.length})
+                  Equipos Inspeccionados (
+                  {filtroTipo
+                    ? `${inspeccionesVisibles.length} de ${detallesInspecciones.length}`
+                    : detallesInspecciones.length}
+                  )
                 </h4>
 
                 {cargandoDetalle ? (
                   <div className="flex flex-col items-center justify-center py-12 text-gray-400">
-                    <RefreshCw size={24} className="animate-spin text-blue-500 mb-2" />
+                    <RefreshCw size={24} className="animate-spin text-brand-500 mb-2" />
                     <p className="text-xs font-medium">Cargando detalles...</p>
                   </div>
-                ) : detallesInspecciones.length === 0 ? (
+                ) : inspeccionesVisibles.length === 0 ? (
                   <p className="text-xs text-gray-400 italic text-center py-6">
-                    No se registraron cañones en esta jornada.
+                    No se registraron equipos en esta jornada.
                   </p>
                 ) : (
                   <div className="space-y-4">
-                    {detallesInspecciones.map((insp) => (
+                    {inspeccionesVisibles.map((insp) => (
                       <div key={insp.id} className="bg-white rounded-xl border border-gray-100 shadow-sm">
                         
-                        {/* Cabecera Cañón */}
-                        <div className="sticky top-0 z-10 bg-blue-50/95 backdrop-blur-sm px-4 py-2.5 border-b border-gray-50 rounded-t-xl flex items-center justify-between gap-2">
+                        {/* Cabecera Equipo */}
+                        <div className="sticky top-0 z-10 bg-brand-50/95 backdrop-blur-sm px-4 py-2.5 border-b border-gray-50 rounded-t-xl flex items-center justify-between gap-2">
                           <div>
-                            <span className="text-xs font-bold text-blue-600 bg-blue-50 border border-blue-100 px-1.5 py-0.5 rounded mr-2 uppercase">
-                              {insp.canon.modelo.nombre}
+                            <span className="text-xs font-bold text-brand-600 bg-brand-50 border border-brand-100 px-1.5 py-0.5 rounded mr-2 uppercase">
+                              {insp.equipo.modelo.nombre}
                             </span>
-                            <span className="font-extrabold text-base text-gray-900">{insp.canon.codigo}</span>
+                            <span className="font-extrabold text-base text-gray-900">{insp.equipo.codigo}</span>
+                            <span className="ml-2 text-xs font-medium text-gray-500">{insp.equipo.tipoEquipo?.nombre}</span>
                           </div>
-                          {insp.canon.serie && (
+                          {insp.equipo.serie && (
                             <span className="text-xs font-semibold text-gray-500">
-                              S/N: {insp.canon.serie}
+                              S/N: {insp.equipo.serie}
                             </span>
                           )}
                         </div>
@@ -507,7 +554,7 @@ export default function ReportesPage() {
                                   </div>
 
                                   <div className="flex items-center gap-3 shrink-0">
-                                    {renderBadgeRespuesta(insp.canonId, resp.itemId, resp.estado, resp.item.critico)}
+                                    {renderBadgeRespuesta(insp.equipoId, resp.itemId, resp.estado, resp.item.critico)}
                                     {resp.observacion && (
                                       <div className="flex items-center gap-1 text-xs text-gray-500 bg-gray-50 px-2 py-0.5 rounded border border-gray-100 max-w-xs truncate" title={resp.observacion}>
                                         <MessageSquare size={12} className="text-gray-400 shrink-0" />
@@ -520,10 +567,10 @@ export default function ReportesPage() {
                             </div>
                           )}
 
-                          {/* Notas particulares del Cañón */}
+                          {/* Notas particulares del Equipo */}
                           {insp.observacion && (
                             <div className="border-t border-gray-50 pt-2.5 mt-2 bg-amber-50/10 p-2 rounded-lg border border-amber-100/50">
-                              <span className="text-xs font-bold text-amber-700 uppercase tracking-wider block">Notas del Cañón</span>
+                              <span className="text-xs font-bold text-amber-700 uppercase tracking-wider block">Notas del Equipo</span>
                               <p className="text-sm text-gray-600 mt-0.5 leading-normal whitespace-pre-wrap">{insp.observacion}</p>
                             </div>
                           )}

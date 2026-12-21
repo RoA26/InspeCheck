@@ -42,9 +42,9 @@ type RespuestaChecklist = {
 
 type InspeccionDetail = {
   id: number;
-  canonId: number;
+  equipoId: number;
   observacion: string | null;
-  canon: {
+  equipo: {
     codigo: string;
     serie: string | null;
     modelo: {
