@@ -4,6 +4,7 @@ import ExcelJS from "exceljs";
 import path from "path";
 import fs from "fs";
 import { BRAND, tituloChecklistDiario } from "@/lib/brand";
+import { agregarHojaPiezasFalla } from "@/lib/excelPiezasFalla";
 
 export async function GET(
   request: Request,
@@ -55,6 +56,10 @@ export async function GET(
               },
             },
           },
+        },
+        piezasFalla: {
+          include: { pieza: { select: { nombre: true, codigoParte: true, itemNumero: true } } },
+          orderBy: { id: "asc" },
         },
       },
       orderBy: {
@@ -311,6 +316,13 @@ export async function GET(
     // 4. Escribir a un buffer y retornar como descarga binaria
     // 4. Remover la hoja base/maestra original para que no aparezca en el Excel final y solo queden las hojas generadas con los datos correctos
     workbook.removeWorksheet("Checklist Diario");
+
+    // Hoja con las piezas en falla sobre el plano de cada modelo (si las hay)
+    await agregarHojaPiezasFalla(
+      workbook,
+      inspecciones,
+      `PIEZAS EN FALLA · JORNADA #${jornada.id} · ${jornada.ubicacion.nombre.toUpperCase()} · ${fechaFormateada}`,
+    );
 
     const buffer = await workbook.xlsx.writeBuffer();
 

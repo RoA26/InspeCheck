@@ -1,4 +1,3 @@
-import { DIAGRAMAS_DESPIECE } from "@/lib/despiece-data";
 import { PLANTILLA_CANON_AIRE } from "@/lib/hoja-vida";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -18,6 +17,82 @@ function renombrar(filas: Fila[] | undefined, de: string, a: string): Fila[] {
     const { [de]: valor, ...resto } = fila;
     return { ...resto, [a]: valor };
   });
+}
+
+// Modelo al que correspondía cada clave de diagrama en lib/despiece-data.ts
+const MODELO_DE_CLAVE: Record<string, string> = { destroyer: "DESTROY", xhv: "XHV" };
+
+// Imagen (en uploads/legado/) y tamaño de cada plano anterior, igual que la migración
+function planoHeredado(clave: string, vista: number) {
+  if (clave === "destroyer" && vista === 0)
+    return { archivo: "legado/destroyerDespiece.png", ancho: 802, alto: 1961 };
+  if (clave === "destroyer" || clave === "xhv")
+    return { archivo: "legado/prueba.png", ancho: 1836, alto: 857 };
+  return { archivo: `legado/${clave}_v${vista}.png`, ancho: 1000, alto: 1000 };
+}
+
+/**
+ * Convierte DespieceCoordenadas (JSON por clave y vista) en planos y globos,
+ * creando las piezas que solo existían en el JSON. Igual que la migración
+ * 20261221090000_despiece_por_modelo_con_marcadores.
+ */
+function convertirDespiecesHeredados(coordenadas: Fila[], modelos: Fila[], piezasActuales: Fila[]) {
+  const modeloPorNombre = new Map<string, number>(
+    modelos.map((m) => [String(m.nombre).toLowerCase(), Number(m.id)])
+  );
+  const piezas = [...piezasActuales];
+  let siguientePieza = Math.max(0, ...piezas.map((p) => Number(p.id))) + 1;
+  const despieces: Fila[] = [];
+  const despieceMarcadores: Fila[] = [];
+
+  for (const d of coordenadas) {
+    const clave = String(d.clave ?? d.canonId ?? "").toLowerCase();
+    const vista = Number(d.vistaIndex ?? 0);
+    const nombreModelo = MODELO_DE_CLAVE[clave];
+    const modeloId =
+      d.modeloId != null
+        ? Number(d.modeloId)
+        : nombreModelo
+          ? modeloPorNombre.get(nombreModelo.toLowerCase())
+          : undefined;
+    const lista: Fila[] = JSON.parse(String(d.piezasJson ?? "[]"));
+    if (!modeloId || lista.length === 0) continue;
+
+    const despieceId = despieces.length + 1;
+    despieces.push({
+      id: despieceId,
+      modeloId,
+      nombre: `Vista ${vista + 1}`,
+      orden: vista,
+      mime: "image/png",
+      ...planoHeredado(clave, vista),
+    });
+    for (const p of lista) {
+      const item = Math.round(Number(p.id));
+      let pieza = piezas.find((x) => Number(x.modeloId) === modeloId && Number(x.itemNumero) === item);
+      if (!pieza) {
+        pieza = {
+          id: siguientePieza++,
+          modeloId,
+          nombre: p.descripcion || `Pieza ${item}`,
+          codigoParte: p.noParte ?? "",
+          itemNumero: item,
+          activo: true,
+        };
+        piezas.push(pieza);
+      }
+      const acotar = (v: unknown) => Math.min(100, Math.max(0, Number(v ?? 50)));
+      despieceMarcadores.push({
+        id: despieceMarcadores.length + 1,
+        despieceId,
+        piezaId: pieza.id,
+        modeloId,
+        x: acotar(p.x),
+        y: acotar(p.y),
+      });
+    }
+  }
+  return { piezas, despieces, despieceMarcadores };
 }
 
 // Columnas de la hoja de vida fija anterior, en el orden de PLANTILLA_CANON_AIRE
@@ -163,22 +238,16 @@ export function normalizarBackup(data: Fila): Fila {
         equipos
       );
 
-  // Despiece: "canonId" era la clave del diagrama
-  const modeloPorNombre = new Map<string, number>(
-    modelos.map((m) => [String(m.nombre).toLowerCase(), Number(m.id)])
-  );
-  const despieceCoordenadas = renombrar(data.despieceCoordenadas, "canonId", "clave").map(
-    (d) => {
-      if (d.modeloId !== undefined) return d;
-      const nombre = DIAGRAMAS_DESPIECE[String(d.clave).toLowerCase()]?.modeloNombre;
-      return { ...d, modeloId: nombre ? modeloPorNombre.get(nombre.toLowerCase()) ?? null : null };
-    }
-  );
+  // Despiece anterior (JSON por clave de diagrama) -> planos con globos
+  const despiece = data.despieces
+    ? {}
+    : convertirDespiecesHeredados(data.despieceCoordenadas ?? [], modelos, data.piezas ?? []);
 
   // Las tablas fijas anteriores ya quedaron convertidas
   const resto = { ...data };
   delete resto.hojaVidaEquipo;
   delete resto.hojaVidaCanon;
+  delete resto.despieceCoordenadas;
   return {
     ...resto,
     tiposEquipo,
@@ -193,6 +262,6 @@ export function normalizarBackup(data: Fila): Fila {
       "equipoId"
     ),
     ...hojaVida,
-    despieceCoordenadas,
+    ...despiece,
   };
 }

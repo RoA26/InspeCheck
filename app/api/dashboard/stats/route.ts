@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { esFalla } from "@/lib/respuestas";
 
 // GET /api/dashboard/stats (opcional: ?tipoEquipoId=1 para ver un solo tipo de equipo)
 export async function GET(request: Request) {
@@ -74,25 +75,8 @@ export async function GET(request: Request) {
     });
 
     // Función unificada para determinar si una respuesta es una falla (respetando alertas personalizadas y criticidades)
-    const evaluarRespuestaEsFalla = (equipoId: number, itemId: number, estado: string, criticoPorDefecto: boolean) => {
-      const key = `${equipoId}_${itemId}`;
-      const config = mapaConfigAlertas[key];
-      const est = estado.toLowerCase().trim();
-
-      if (config) {
-        if (config.valorFalla === "ignorar" || config.valorFalla === "ninguno") {
-          return false; // Ignorar falla
-        }
-        return est === config.valorFalla;
-      }
-
-      // Lógica estándar por defecto
-      if (criticoPorDefecto) {
-        return est === "si" || est === "malo" || est === "x" || est === "defectuoso";
-      } else {
-        return est === "no" || est === "malo" || est === "x" || est === "defectuoso";
-      }
-    };
+    const evaluarRespuestaEsFalla = (equipoId: number, itemId: number, estado: string, criticoPorDefecto: boolean) =>
+      esFalla(estado, criticoPorDefecto, mapaConfigAlertas[`${equipoId}_${itemId}`]);
 
     let saludables = 0;
     let enFalla = 0;

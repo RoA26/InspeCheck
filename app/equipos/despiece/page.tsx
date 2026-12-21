@@ -1,49 +1,51 @@
-import React from 'react';
-import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
-import DespieceInteractivo from '@/app/components/equipo/DespieceInteractivo';
-import { DIAGRAMAS_DESPIECE } from '@/lib/despiece-data';
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import prisma from "@/lib/prisma";
+import VisorDespiece from "@/app/components/despiece/VisorDespiece";
 
 export const metadata = {
-  title: 'Despiece Interactivo | Sistema de Equipos',
-  description: 'Diagrama interactivo de componentes y partes de equipos',
+  title: "Despiece | InspeCheck",
+  description: "Plano de despiece y catálogo de piezas por modelo",
 };
 
-interface PageProps {
-  searchParams: Promise<{ from?: string; modelo?: string }>;
-}
+export const dynamic = "force-dynamic";
+
+// Claves de los diagramas fijos anteriores, por si llega un enlace viejo (?modelo=destroyer)
+const CLAVES_ANTERIORES: Record<string, string> = { destroyer: "DESTROY", xhv: "XHV" };
+
+type PageProps = { searchParams: Promise<{ from?: string; modelo?: string }> };
 
 export default async function PaginaDespiece({ searchParams }: PageProps) {
   const params = await searchParams;
-  const isFromMantenimiento = params?.from === 'mantenimiento';
-  const modeloKey = (params?.modelo || 'destroyer').toLowerCase();
+  const desdeMantenimiento = params?.from === "mantenimiento";
 
-  const equipoActual = DIAGRAMAS_DESPIECE[modeloKey] || DIAGRAMAS_DESPIECE['destroyer'];
+  const modelos = await prisma.modelos.findMany({
+    where: { despieces: { some: {} } },
+    select: { id: true, nombre: true, tipoEquipo: { select: { nombre: true } } },
+    orderBy: [{ tipoEquipo: { nombre: "asc" } }, { nombre: "asc" }],
+  });
 
-  const returnHref = isFromMantenimiento ? '/mantenimiento' : '/equipos';
-  const returnLabel = isFromMantenimiento ? 'Volver a Mantenimiento' : 'Volver a Equipos';
+  const pedido = (params?.modelo ?? "").trim();
+  const nombreAnterior = CLAVES_ANTERIORES[pedido.toLowerCase()];
+  const elegido =
+    modelos.find((m) => String(m.id) === pedido) ??
+    (nombreAnterior ? modelos.find((m) => m.nombre.toLowerCase() === nombreAnterior.toLowerCase()) : undefined) ??
+    modelos[0];
 
   return (
     <main className="space-y-3 pb-8">
-      {/* Botón de retorno dinámico */}
-      <div>
-        <Link
-          href={returnHref}
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100/70 px-3 py-1.5 rounded-lg border border-brand-200/60 transition-all cursor-pointer"
-        >
-          <ArrowLeft size={14} />
-          <span>{returnLabel}</span>
-        </Link>
-      </div>
+      <Link
+        href={desdeMantenimiento ? "/mantenimiento" : "/equipos"}
+        className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-700 hover:text-brand-800 bg-brand-50 hover:bg-brand-100/70 px-3 py-1.5 rounded-lg border border-brand-200/60 transition-colors"
+      >
+        <ArrowLeft size={14} />
+        <span>{desdeMantenimiento ? "Volver a Mantenimiento" : "Volver a Equipos"}</span>
+      </Link>
 
-      <DespieceInteractivo
-        clave={equipoActual.id}
-        imageSrc={equipoActual.imagen}
-        imagenes={equipoActual.imagenes}
-        vistas={equipoActual.vistas}
-        initialPiezas={equipoActual.piezas}
-        titulo={`Diagrama de Despiece - ${equipoActual.nombre}`}
-        subtitulo={equipoActual.subtitulo || 'Selecciona cualquier componente en el diagrama o en la lista para ver sus detalles'}
+      <VisorDespiece
+        modelos={modelos.map((m) => ({ id: m.id, nombre: m.nombre, tipo: m.tipoEquipo.nombre }))}
+        modeloInicial={elegido?.id ?? null}
+        desdeMantenimiento={desdeMantenimiento}
       />
     </main>
   );

@@ -8,34 +8,34 @@ datasource db {
 }
 
 model Usuarios {
-  id                Int                  @id @default(autoincrement())
+  id                Int       @id @default(autoincrement())
   user              String
   password          String
   role              String
-  activo            Boolean              @default(true)
+  activo            Boolean   @default(true)
   fechaExpiracion   DateTime?
-  enLinea           Boolean              @default(false)
+  enLinea           Boolean   @default(false)
   ultimaConexion    DateTime?
   ultimaDesconexion DateTime?
-  
+
   // Relaciones
-  jornadas          JornadasInspeccion[]
-  mantenimientos    Mantenimientos[]
+  jornadas       JornadasInspeccion[]
+  mantenimientos Mantenimientos[]
 }
 
 // 1. Ubicaciones
 model Ubicaciones {
-  id          Int                  @id @default(autoincrement())
+  id          Int      @id @default(autoincrement())
   nombre      String
   descripcion String?
-  activo      Boolean              @default(true)
-  createdAt   DateTime             @default(now())
-  updatedAt   DateTime             @updatedAt
+  activo      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   // Relaciones
-  equipos     Equipo[]
-  jornadas    JornadasInspeccion[]
-  checklists  UbicacionChecklist[]
+  equipos    Equipo[]
+  jornadas   JornadasInspeccion[]
+  checklists UbicacionChecklist[]
 }
 
 // 2. Tipos de equipo (cañón de aire, bomba, compresor...)
@@ -43,30 +43,30 @@ model TipoEquipo {
   id          Int      @id @default(autoincrement())
   nombre      String   @unique
   descripcion String?
-  icono       String?  // nombre de un ícono de lucide-react, ej. "wind"
+  icono       String? // nombre de un ícono de lucide-react, ej. "wind"
   activo      Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   // Relaciones
-  modelos     Modelos[]
-  equipos     Equipo[]
+  modelos           Modelos[]
+  equipos           Equipo[]
   plantillaHojaVida HojaVidaPlantilla?
 }
 
 // 3. Modelos de equipo (pertenecen a un tipo)
 model Modelos {
-  id           Int        @id @default(autoincrement())
+  id           Int     @id @default(autoincrement())
   nombre       String
   descripcion  String?
-  activo       Boolean    @default(true)
+  activo       Boolean @default(true)
   tipoEquipoId Int
 
   // Relaciones
-  tipoEquipo   TipoEquipo @relation(fields: [tipoEquipoId], references: [id])
-  equipos      Equipo[]
-  piezas       Piezas[]
-  despieces    DespieceCoordenadas[]
+  tipoEquipo TipoEquipo @relation(fields: [tipoEquipoId], references: [id])
+  equipos    Equipo[]
+  piezas     Piezas[]
+  despieces  Despiece[]
 
   @@unique([tipoEquipoId, nombre])
   // Destino de la FK compuesta de Equipo: garantiza que el modelo sea del mismo tipo que el equipo
@@ -75,22 +75,22 @@ model Modelos {
 
 // 4. Equipos
 model Equipo {
-  id           Int            @id @default(autoincrement())
+  id           Int      @id @default(autoincrement())
   codigo       String
   serie        String?
   tipoEquipoId Int
   modeloId     Int
   ubicacionId  Int
-  estado       String         @default("activo")
+  estado       String   @default("activo")
   descripcion  String?
-  orden        Int            @default(0)
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
+  orden        Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   // Relaciones
-  tipoEquipo       TipoEquipo            @relation(fields: [tipoEquipoId], references: [id])
-  modelo           Modelos               @relation(fields: [modeloId, tipoEquipoId], references: [id, tipoEquipoId])
-  ubicacion        Ubicaciones           @relation(fields: [ubicacionId], references: [id])
+  tipoEquipo       TipoEquipo             @relation(fields: [tipoEquipoId], references: [id])
+  modelo           Modelos                @relation(fields: [modeloId, tipoEquipoId], references: [id, tipoEquipoId])
+  ubicacion        Ubicaciones            @relation(fields: [ubicacionId], references: [id])
   inspecciones     Inspecciones[]
   alertasConfig    AlertasConfig[]
   hojaVida         HojaVidaRegistro[]
@@ -102,103 +102,105 @@ model Equipo {
 
 // 4. Checklist Items (Administrables)
 model ChecklistItems {
-  id            Int                   @id @default(autoincrement())
-  nombre        String
-  descripcion   String?
-  tipo          String                // ej. "boolean", "text", "select"
-  orden         Int
-  activo        Boolean               @default(true)
-  critico       Boolean               @default(false)
-  obligatorio   Boolean               @default(true)
-  createdAt     DateTime              @default(now())
-  updatedAt     DateTime              @updatedAt
+  id          Int      @id @default(autoincrement())
+  nombre      String
+  descripcion String?
+  tipo        String // ej. "boolean", "text", "select"
+  orden       Int
+  activo      Boolean  @default(true)
+  critico     Boolean  @default(false)
+  obligatorio Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   // Relaciones
   ubicaciones   UbicacionChecklist[]
   respuestas    RespuestasChecklist[]
   alertasConfig AlertasConfig[]
-  columnMapping ColumnMapping? @relation(name: "ColumnMappingToItem")
+  columnMapping ColumnMapping?         @relation(name: "ColumnMappingToItem")
   piezaMappings ChecklistItemPieza[]
+  piezasFalla   InspeccionPiezaFalla[]
 }
 
 // 5. UbicacionChecklist (Asociación entre Ubicaciones y ChecklistItems)
 model UbicacionChecklist {
-  ubicacionId  Int
-  itemId       Int
-  orden        Int
+  ubicacionId Int
+  itemId      Int
+  orden       Int
 
   // Relaciones
-  ubicacion    Ubicaciones    @relation(fields: [ubicacionId], references: [id])
-  item         ChecklistItems @relation(fields: [itemId], references: [id])
+  ubicacion Ubicaciones    @relation(fields: [ubicacionId], references: [id])
+  item      ChecklistItems @relation(fields: [itemId], references: [id])
 
   @@id([ubicacionId, itemId])
 }
 
 // 6. Jornadas de Inspección
 model JornadasInspeccion {
-  id                 Int            @id @default(autoincrement())
+  id                 Int       @id @default(autoincrement())
   usuarioId          Int
   ubicacionId        Int
-  fecha              DateTime       @db.Date
+  fecha              DateTime  @db.Date
   horaInicio         DateTime?
   horaFin            DateTime?
-  estado             String         // ej. "pendiente", "en_progreso", "finalizado"
+  estado             String // ej. "pendiente", "en_progreso", "finalizado"
   observacionGeneral String?
-  createdAt          DateTime       @default(now())
-  updatedAt          DateTime       @updatedAt
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   // Relaciones
-  usuario            Usuarios       @relation(fields: [usuarioId], references: [id])
-  ubicacion          Ubicaciones    @relation(fields: [ubicacionId], references: [id])
-  inspecciones       Inspecciones[]
+  usuario      Usuarios       @relation(fields: [usuarioId], references: [id])
+  ubicacion    Ubicaciones    @relation(fields: [ubicacionId], references: [id])
+  inspecciones Inspecciones[]
 }
 
 // 7. Inspecciones individuales por equipo
 model Inspecciones {
-  id         Int                   @id @default(autoincrement())
-  jornadaId  Int
-  equipoId   Int
-  horaInicio DateTime?
-  horaFin    DateTime?
+  id          Int       @id @default(autoincrement())
+  jornadaId   Int
+  equipoId    Int
+  horaInicio  DateTime?
+  horaFin     DateTime?
   observacion String?
-  createdAt  DateTime              @default(now())
-  updatedAt  DateTime              @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   // Relaciones
-  jornada    JornadasInspeccion    @relation(fields: [jornadaId], references: [id])
-  equipo     Equipo                @relation(fields: [equipoId], references: [id])
-  respuestas RespuestasChecklist[]
+  jornada     JornadasInspeccion     @relation(fields: [jornadaId], references: [id])
+  equipo      Equipo                 @relation(fields: [equipoId], references: [id])
+  respuestas  RespuestasChecklist[]
+  piezasFalla InspeccionPiezaFalla[]
 }
 
 // 8. Respuestas del Checklist de la Inspección
 model RespuestasChecklist {
-  id           Int            @id @default(autoincrement())
+  id           Int      @id @default(autoincrement())
   inspeccionId Int
   itemId       Int
-  estado       String         // ej. "bueno", "malo", "no_aplica", "observacion"
+  estado       String // ej. "bueno", "malo", "no_aplica", "observacion"
   observacion  String?
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   // Relaciones
-  inspeccion   Inspecciones   @relation(fields: [inspeccionId], references: [id])
-  item         ChecklistItems @relation(fields: [itemId], references: [id])
+  inspeccion Inspecciones   @relation(fields: [inspeccionId], references: [id])
+  item       ChecklistItems @relation(fields: [itemId], references: [id])
 }
 
 // 9. Configuración de Alertas por Equipo
 model AlertasConfig {
-  id         Int            @id @default(autoincrement())
+  id         Int      @id @default(autoincrement())
   equipoId   Int
   itemId     Int
-  valorFalla String         // ej. "SI", "NO", "MALO", "DEFECTUOSO"
-  critico    Boolean        @default(false)
-  activo     Boolean        @default(true)
-  createdAt  DateTime       @default(now())
-  updatedAt  DateTime       @updatedAt
+  valorFalla String // ej. "SI", "NO", "MALO", "DEFECTUOSO"
+  critico    Boolean  @default(false)
+  activo     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   // Relaciones
-  equipo     Equipo         @relation(fields: [equipoId], references: [id], onDelete: Cascade)
-  item       ChecklistItems @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  equipo Equipo         @relation(fields: [equipoId], references: [id], onDelete: Cascade)
+  item   ChecklistItems @relation(fields: [itemId], references: [id], onDelete: Cascade)
 
   @@unique([equipoId, itemId])
 }
@@ -206,12 +208,12 @@ model AlertasConfig {
 model ColumnMapping {
   id        Int      @id @default(autoincrement())
   itemId    Int      @unique
-  column    String   // Excel column letter (e.g., "C")
+  column    String // Excel column letter (e.g., "C")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   // Relaciones
-  item      ChecklistItems @relation(name: "ColumnMappingToItem", fields: [itemId], references: [id])
+  item ChecklistItems @relation(name: "ColumnMappingToItem", fields: [itemId], references: [id])
 }
 
 // 10. Enumeración para el estado de la lista de verificación
@@ -225,15 +227,15 @@ enum Estado {
 
 // Plantilla de la hoja de vida de un tipo de equipo
 model HojaVidaPlantilla {
-  id           Int        @id @default(autoincrement())
-  tipoEquipoId Int        @unique
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  id           Int      @id @default(autoincrement())
+  tipoEquipoId Int      @unique
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  tipoEquipo   TipoEquipo        @relation(fields: [tipoEquipoId], references: [id], onDelete: Cascade)
-  secciones    HojaVidaSeccion[]
-  campos       HojaVidaCampo[]
-  fallas       HojaVidaFalla[]
+  tipoEquipo TipoEquipo        @relation(fields: [tipoEquipoId], references: [id], onDelete: Cascade)
+  secciones  HojaVidaSeccion[]
+  campos     HojaVidaCampo[]
+  fallas     HojaVidaFalla[]
 }
 
 // Sección de ítems de verificación (ej. "A. Cámara de disparo")
@@ -244,15 +246,15 @@ model HojaVidaSeccion {
   nombre      String
   orden       Int    @default(0)
 
-  plantilla   HojaVidaPlantilla @relation(fields: [plantillaId], references: [id], onDelete: Cascade)
-  items       HojaVidaItem[]
+  plantilla HojaVidaPlantilla @relation(fields: [plantillaId], references: [id], onDelete: Cascade)
+  items     HojaVidaItem[]
 }
 
 // Ítem de verificación con estado OK / FALLA / NA
 model HojaVidaItem {
   id        Int     @id @default(autoincrement())
   seccionId Int
-  codigo    String  // ej. "A1"
+  codigo    String // ej. "A1"
   nombre    String
   criterio  String? // criterio de aceptación
   metodo    String? // herramienta o método de verificación
@@ -273,8 +275,8 @@ model HojaVidaCampo {
   orden       Int     @default(0)
   activo      Boolean @default(true)
 
-  plantilla   HojaVidaPlantilla      @relation(fields: [plantillaId], references: [id], onDelete: Cascade)
-  valores     HojaVidaRegistroCampo[]
+  plantilla HojaVidaPlantilla       @relation(fields: [plantillaId], references: [id], onDelete: Cascade)
+  valores   HojaVidaRegistroCampo[]
 }
 
 // Falla de resumen que se marca o no (ej. "Fugas neumáticas")
@@ -285,8 +287,8 @@ model HojaVidaFalla {
   orden       Int     @default(0)
   activo      Boolean @default(true)
 
-  plantilla   HojaVidaPlantilla       @relation(fields: [plantillaId], references: [id], onDelete: Cascade)
-  marcas      HojaVidaRegistroFalla[]
+  plantilla HojaVidaPlantilla       @relation(fields: [plantillaId], references: [id], onDelete: Cascade)
+  marcas    HojaVidaRegistroFalla[]
 }
 
 // Registro de hoja de vida de un equipo (uno por cada vez que se llena)
@@ -309,10 +311,10 @@ model HojaVidaRegistro {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  equipo        Equipo                  @relation(fields: [equipoId], references: [id], onDelete: Cascade)
-  items         HojaVidaRegistroItem[]
-  campos        HojaVidaRegistroCampo[]
-  fallas        HojaVidaRegistroFalla[]
+  equipo Equipo                  @relation(fields: [equipoId], references: [id], onDelete: Cascade)
+  items  HojaVidaRegistroItem[]
+  campos HojaVidaRegistroCampo[]
+  fallas HojaVidaRegistroFalla[]
 
   @@index([equipoId, fecha])
 }
@@ -323,8 +325,8 @@ model HojaVidaRegistroItem {
   estado      Estado?
   observacion String?
 
-  registro    HojaVidaRegistro @relation(fields: [registroId], references: [id], onDelete: Cascade)
-  item        HojaVidaItem     @relation(fields: [itemId], references: [id])
+  registro HojaVidaRegistro @relation(fields: [registroId], references: [id], onDelete: Cascade)
+  item     HojaVidaItem     @relation(fields: [itemId], references: [id])
 
   @@id([registroId, itemId])
 }
@@ -334,8 +336,8 @@ model HojaVidaRegistroCampo {
   campoId    Int
   valor      String
 
-  registro   HojaVidaRegistro @relation(fields: [registroId], references: [id], onDelete: Cascade)
-  campo      HojaVidaCampo    @relation(fields: [campoId], references: [id])
+  registro HojaVidaRegistro @relation(fields: [registroId], references: [id], onDelete: Cascade)
+  campo    HojaVidaCampo    @relation(fields: [campoId], references: [id])
 
   @@id([registroId, campoId])
 }
@@ -345,58 +347,63 @@ model HojaVidaRegistroFalla {
   registroId Int
   fallaId    Int
 
-  registro   HojaVidaRegistro @relation(fields: [registroId], references: [id], onDelete: Cascade)
-  falla      HojaVidaFalla    @relation(fields: [fallaId], references: [id])
+  registro HojaVidaRegistro @relation(fields: [registroId], references: [id], onDelete: Cascade)
+  falla    HojaVidaFalla    @relation(fields: [fallaId], references: [id])
 
   @@id([registroId, fallaId])
 }
 
 // 12. Catálogo de Piezas (según el modelo de equipo)
 model Piezas {
-  id            Int      @id @default(autoincrement())
-  modeloId      Int
-  nombre        String   // ej. "RESORTE DE VÁLVULA DE ESCAPE"
-  codigoParte   String   // ej. "2CAR-MO-VED-A"
-  itemNumero    Int?     // número del ítem en el despiece (1,2,3...)
-  duracionDias  Int?     // vida útil estimada, la ingresas tú manualmente
-  activo        Boolean  @default(true)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id           Int      @id @default(autoincrement())
+  modeloId     Int
+  nombre       String // ej. "RESORTE DE VÁLVULA DE ESCAPE"
+  codigoParte  String // ej. "2CAR-MO-VED-A"
+  itemNumero   Int? // número del ítem en el despiece (1,2,3...)
+  duracionDias Int? // vida útil estimada, la ingresas tú manualmente
+  activo       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   modelo        Modelos                @relation(fields: [modeloId], references: [id])
   instalaciones EquipoPiezaInstalada[]
   detalles      MantenimientoDetalle[]
   itemMappings  ChecklistItemPieza[]
+  marcadores    DespieceMarcador[]
+  fallas        InspeccionPiezaFalla[]
+
+  // Destino de la FK compuesta de DespieceMarcador: la pieza es del modelo del plano
+  @@unique([id, modeloId])
 }
 
 // 13. Pieza instalada en un equipo específico (estado actual)
 model EquipoPiezaInstalada {
-  id                 Int       @id @default(autoincrement())
-  equipoId           Int
-  piezaId            Int
-  fechaInstalacion   DateTime  @default(now())
-  duracionDiasOverride Int?    // opcional, por si esa pieza en ESE equipo dura distinto (ej. ubicación más agresiva)
-  activa             Boolean   @default(true) // false = ya fue reemplazada
-  createdAt          DateTime  @default(now())
+  id                   Int      @id @default(autoincrement())
+  equipoId             Int
+  piezaId              Int
+  fechaInstalacion     DateTime @default(now())
+  duracionDiasOverride Int? // opcional, por si esa pieza en ESE equipo dura distinto (ej. ubicación más agresiva)
+  activa               Boolean  @default(true) // false = ya fue reemplazada
+  createdAt            DateTime @default(now())
 
-  equipo             Equipo    @relation(fields: [equipoId], references: [id], onDelete: Cascade)
-  pieza              Piezas    @relation(fields: [piezaId], references: [id], onDelete: Cascade)
+  equipo Equipo @relation(fields: [equipoId], references: [id], onDelete: Cascade)
+  pieza  Piezas @relation(fields: [piezaId], references: [id], onDelete: Cascade)
 }
 
 // 14. Mantenimientos (cabecera)
 model Mantenimientos {
-  id                  Int      @id @default(autoincrement())
-  equipoId            Int
-  usuarioId           Int
-  fecha               DateTime @default(now())
-  tipo                String
-  observacionGeneral  String?
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  id                 Int      @id @default(autoincrement())
+  equipoId           Int
+  usuarioId          Int
+  fecha              DateTime @default(now())
+  tipo               String
+  observacionGeneral String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
-  equipo              Equipo                 @relation(fields: [equipoId], references: [id], onDelete: Cascade)
-  usuario             Usuarios               @relation(fields: [usuarioId], references: [id])
-  detalles            MantenimientoDetalle[]
+  equipo   Equipo                 @relation(fields: [equipoId], references: [id], onDelete: Cascade)
+  usuario  Usuarios               @relation(fields: [usuarioId], references: [id])
+  detalles MantenimientoDetalle[]
 }
 
 // 15. Detalle: qué pieza se intervino y qué se le hizo
@@ -404,12 +411,12 @@ model MantenimientoDetalle {
   id              Int      @id @default(autoincrement())
   mantenimientoId Int
   piezaId         Int
-  accion          String   // "cambio", "reparacion", "limpieza", "ajuste", "revision"
+  accion          String // "cambio", "reparacion", "limpieza", "ajuste", "revision"
   observacion     String?
   createdAt       DateTime @default(now())
 
-  mantenimiento   Mantenimientos @relation(fields: [mantenimientoId], references: [id], onDelete: Cascade)
-  pieza           Piezas         @relation(fields: [piezaId], references: [id], onDelete: Cascade)
+  mantenimiento Mantenimientos @relation(fields: [mantenimientoId], references: [id], onDelete: Cascade)
+  pieza         Piezas         @relation(fields: [piezaId], references: [id], onDelete: Cascade)
 }
 
 // 16. Mapeo Manual de Checklist a Pieza del Catálogo
@@ -418,22 +425,64 @@ model ChecklistItemPieza {
   piezaId   Int
   createdAt DateTime @default(now())
 
-  item      ChecklistItems @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  pieza     Piezas         @relation(fields: [piezaId], references: [id], onDelete: Cascade)
+  item  ChecklistItems @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  pieza Piezas         @relation(fields: [piezaId], references: [id], onDelete: Cascade)
 
   @@id([itemId, piezaId])
 }
 
-// 17. Coordenadas y Polígonos de Despiece en la Nube
-model DespieceCoordenadas {
-  id         String   @id // Formato: "clave_vIndex" ej. "destroyer_v0"
-  clave      String   // clave del diagrama en lib/despiece-data.ts, ej. "destroyer"
-  modeloId   Int?
-  vistaIndex Int      @default(0)
-  piezasJson String   @db.Text
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+// 17. Plano de despiece de un modelo (una vista; un modelo puede tener varias).
+// La imagen vive en disco (UPLOADS_DIR), no en la base.
+model Despiece {
+  id        Int      @id @default(autoincrement())
+  modeloId  Int
+  nombre    String
+  orden     Int      @default(0)
+  archivo   String // ruta relativa dentro de UPLOADS_DIR
+  mime      String // image/png | image/jpeg | image/svg+xml
+  ancho     Int // px de la imagen original
+  alto      Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  modelo     Modelos? @relation(fields: [modeloId], references: [id], onDelete: SetNull)
+  modelo     Modelos            @relation(fields: [modeloId], references: [id], onDelete: Cascade)
+  marcadores DespieceMarcador[]
+
+  @@unique([id, modeloId])
+  @@index([modeloId])
 }
 
+// 18. Globo numerado de una pieza sobre un plano, en % del ancho y alto de la imagen.
+// Una pieza puede tener varios (p. ej. tornillos repetidos o la misma pieza en dos vistas).
+model DespieceMarcador {
+  id         Int   @id @default(autoincrement())
+  despieceId Int
+  piezaId    Int
+  modeloId   Int
+  x          Float
+  y          Float
+
+  despiece Despiece @relation(fields: [despieceId, modeloId], references: [id, modeloId], onDelete: Cascade)
+  pieza    Piezas   @relation(fields: [piezaId, modeloId], references: [id, modeloId], onDelete: Cascade)
+
+  @@index([despieceId])
+  @@index([piezaId])
+}
+
+// 19. Pieza que falló en una inspección (la usará la fase 5 para órdenes de compra)
+model InspeccionPiezaFalla {
+  id           Int      @id @default(autoincrement())
+  inspeccionId Int
+  itemId       Int
+  piezaId      Int
+  observacion  String?
+  foto         String? // ruta relativa dentro de UPLOADS_DIR
+  createdAt    DateTime @default(now())
+
+  inspeccion Inspecciones   @relation(fields: [inspeccionId], references: [id], onDelete: Cascade)
+  item       ChecklistItems @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  pieza      Piezas         @relation(fields: [piezaId], references: [id], onDelete: Restrict)
+
+  @@unique([inspeccionId, itemId, piezaId])
+  @@index([piezaId])
+}

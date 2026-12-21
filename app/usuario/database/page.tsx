@@ -138,6 +138,9 @@ export default function DatabaseConfigPage() {
             <p className="text-sm text-gray-500 leading-relaxed">
               Descarga una copia completa de toda la información del sistema (usuarios, ubicaciones, equipos, checklists e historial de inspecciones) en un archivo en formato JSON.
             </p>
+            <p className="text-xs text-gray-500 leading-relaxed">
+              Incluye las imágenes de los planos de despiece. Las fotos de las piezas en falla no se incluyen: quedan en la carpeta de archivos del servidor (uploads).
+            </p>
           </div>
           <button
             onClick={handleExportarBackup}

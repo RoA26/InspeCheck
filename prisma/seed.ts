@@ -1,6 +1,7 @@
 import prisma from "../lib/prisma";
 import { hashPassword } from "../lib/password";
 import { crearPlantillaData, PLANTILLA_GENERICA } from "../lib/hoja-vida";
+import { DESPIECES_SEMILLA } from "../lib/despiece-data";
 
 /**
  * Semilla de InspeCheck.
@@ -10,6 +11,8 @@ import { crearPlantillaData, PLANTILLA_GENERICA } from "../lib/hoja-vida";
  *   (SEED_ADMIN_PASSWORD, SEED_USUARIO_PASSWORD, SEED_INGENIERO_PASSWORD).
  * - Si no hay ningún tipo de equipo, crea uno genérico ("Equipo general"),
  *   con una hoja de vida genérica, para registrar equipos desde el primer día.
+ * - Carga los despieces de lib/despiece-data.ts en los modelos con ese nombre
+ *   que aún no tengan planos (crea las piezas que falten y sus globos).
  * - Con SEED_DEMO=1 crea además datos de ejemplo, solo si no hay ubicaciones.
  */
 
@@ -57,6 +60,39 @@ async function sembrarTipoGenerico() {
   });
   console.log(`Tipo de equipo "${tipo.nombre}" creado, con su hoja de vida.`);
   return tipo;
+}
+
+async function sembrarDespieces() {
+  for (const semilla of DESPIECES_SEMILLA) {
+    const modelo = await prisma.modelos.findFirst({
+      where: { nombre: { equals: semilla.modeloNombre, mode: "insensitive" } },
+      select: { id: true, nombre: true, _count: { select: { despieces: true } } },
+    });
+    if (!modelo || modelo._count.despieces > 0) continue;
+
+    await prisma.$transaction(async (tx) => {
+      const marcadores = [];
+      for (const p of semilla.piezas) {
+        const existente = await tx.piezas.findFirst({
+          where: { modeloId: modelo.id, itemNumero: p.item },
+          orderBy: { id: "asc" },
+          select: { id: true },
+        });
+        const pieza =
+          existente ??
+          (await tx.piezas.create({
+            data: { modeloId: modelo.id, nombre: p.nombre, codigoParte: p.codigoParte, itemNumero: p.item },
+            select: { id: true },
+          }));
+        marcadores.push({ piezaId: pieza.id, modeloId: modelo.id, x: p.x, y: p.y });
+      }
+      const plano = await tx.despiece.create({ data: { modeloId: modelo.id, ...semilla.plano } });
+      await tx.despieceMarcador.createMany({
+        data: marcadores.map((m) => ({ ...m, despieceId: plano.id })),
+      });
+    });
+    console.log(`Despiece de "${modelo.nombre}" cargado (${semilla.piezas.length} globos).`);
+  }
 }
 
 async function sembrarDemo(tipoEquipoId: number) {
@@ -113,6 +149,7 @@ async function main() {
   console.log("Iniciando la semilla de InspeCheck...");
   await sembrarUsuarios();
   const tipo = await sembrarTipoGenerico();
+  await sembrarDespieces();
   if (process.env.SEED_DEMO === "1") await sembrarDemo(tipo.id);
   console.log("Semilla finalizada.");
 }
