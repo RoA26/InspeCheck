@@ -17,8 +17,9 @@ FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 
-# Cliente de Postgres para pg_dump / pg_restore
-RUN apk add --no-cache postgresql17-client
+# Cliente de Postgres para pg_dump / pg_restore; fuente para los números del
+# plano que se dibujan en el Excel de reportes
+RUN apk add --no-cache postgresql17-client font-dejavu
 
 #Copiar el esquema de primsa y las migraciones
 COPY --from=builder /app/prisma ./prisma

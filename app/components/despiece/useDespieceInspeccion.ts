@@ -5,17 +5,23 @@ import type { DespieceModelo } from "@/lib/despiece";
 import type { ReglaAlerta } from "@/lib/respuestas";
 
 // Un despiece por modelo y por sesión de la página: al pasar de equipo no se vuelve a pedir
-const cache = new Map<number, Promise<DespieceModelo | null>>();
+const cache = new Map<string, Promise<DespieceModelo | null>>();
 
-function cargarDespiece(modeloId: number): Promise<DespieceModelo | null> {
-  let p = cache.get(modeloId);
+/**
+ * Despiece de un modelo. En la inspección solo cuentan las piezas activas; en
+ * los reportes se piden todas, porque una falla pudo registrarse en una pieza
+ * que después se desactivó.
+ */
+export function cargarDespiece(modeloId: number, soloActivas = true): Promise<DespieceModelo | null> {
+  const clave = `${modeloId}:${soloActivas ? 1 : 0}`;
+  let p = cache.get(clave);
   if (!p) {
-    p = fetch(`/api/modelos/${modeloId}/despiece?activas=1`)
+    p = fetch(`/api/modelos/${modeloId}/despiece${soloActivas ? "?activas=1" : ""}`)
       .then((r) => (r.ok ? (r.json() as Promise<DespieceModelo>) : null))
       .catch(() => null);
-    cache.set(modeloId, p);
+    cache.set(clave, p);
     // Si falló, que el próximo equipo lo intente de nuevo
-    p.then((d) => d === null && cache.delete(modeloId));
+    p.then((d) => d === null && cache.delete(clave));
   }
   return p;
 }

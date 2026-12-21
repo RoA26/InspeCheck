@@ -3,6 +3,7 @@ import ExcelJS from "exceljs";
 import path from "path";
 import fs from "fs";
 import { BRAND, tituloChecklistDiario } from "@/lib/brand";
+import { agregarHojaPiezasFalla } from "@/lib/excelPiezasFalla";
 
 export async function generarExcelJornada(jornadaId: number) {
   const jornada = await prisma.jornadasInspeccion.findUnique({
@@ -22,6 +23,10 @@ export async function generarExcelJornada(jornadaId: number) {
     include: {
       equipo: { include: { modelo: true, tipoEquipo: { select: { nombre: true } } } },
       respuestas: { include: { item: { include: { columnMapping: true } } } },
+      piezasFalla: {
+        include: { pieza: { select: { nombre: true, codigoParte: true, itemNumero: true } } },
+        orderBy: { id: "asc" },
+      },
     },
     orderBy: { equipo: { orden: "asc" } },
   });
@@ -176,6 +181,13 @@ export async function generarExcelJornada(jornadaId: number) {
   }
 
   workbook.removeWorksheet("Checklist Diario");
+
+  // Hoja con las piezas en falla sobre el plano de cada modelo (si las hay)
+  await agregarHojaPiezasFalla(
+    workbook,
+    inspecciones,
+    `PIEZAS EN FALLA · JORNADA #${jornada.id} · ${jornada.ubicacion.nombre.toUpperCase()} · ${fechaFormateada}`,
+  );
 
   const cleanUbicacion = jornada.ubicacion.nombre
     .replace(/[^a-zA-Z0-9]/g, "_")

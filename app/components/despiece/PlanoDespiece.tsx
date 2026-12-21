@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import {
   KeepScale,
   TransformComponent,
@@ -64,6 +64,11 @@ function movimientoReducido() {
  * Plano de despiece con globos numerados. Zoom con rueda, pellizco y doble
  * toque; el contenido escala a lo que quepa y los globos mantienen su tamaño.
  */
+// KeepScale solo funciona dentro de TransformWrapper; sin zoom no hace falta
+function Escala({ estatico, children }: { estatico: boolean; children: ReactNode }) {
+  return estatico ? <>{children}</> : <KeepScale>{children}</KeepScale>;
+}
+
 export default function PlanoDespiece({
   plano,
   piezas,
@@ -247,7 +252,7 @@ export default function PlanoDespiece({
             className={`absolute -translate-x-1/2 -translate-y-1/2 ${resaltada || activo ? "z-20" : "z-10"} ${editable ? "cursor-grab active:cursor-grabbing touch-none" : onMarcadorClick ? "cursor-pointer" : "cursor-default"}`}
             style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
           >
-            <KeepScale>
+            <Escala estatico={estatico}>
               <span className="relative flex items-center justify-center">
                 {resaltada && (
                   <span className="absolute inline-flex h-7 w-7 sm:h-9 sm:w-9 rounded-full bg-brand-400/50 motion-safe:animate-ping" />
@@ -258,7 +263,7 @@ export default function PlanoDespiece({
                   {numero}
                 </span>
               </span>
-            </KeepScale>
+            </Escala>
           </button>
         );
       })}

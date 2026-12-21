@@ -22,6 +22,8 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import Impresion from "@/app/components/reportes/Impresion";
+import PiezasFallaReporte, { type PiezaFallaReporte } from "@/app/components/despiece/PiezasFallaReporte";
+import { esFalla } from "@/lib/respuestas";
 
 type Ubicacion = {
   id: number;
@@ -65,11 +67,13 @@ type InspeccionDetail = {
   equipo: {
     codigo: string;
     serie: string | null;
+    modeloId: number | null;
     modelo: {
       nombre: string;
     };
   };
   respuestas: RespuestaChecklist[];
+  piezasFalla?: PiezaFallaReporte[];
 };
 
 export default function ReportesMovilPage() {
@@ -180,28 +184,10 @@ export default function ReportesMovilPage() {
       (c) => c.equipoId === equipoId && c.itemId === itemId,
     );
 
-    let esFalla = false;
-    let critico = criticoPorDefecto;
+    const critico = config && config.valorFalla !== "ignorar" && config.valorFalla !== "ninguno" ? config.critico : criticoPorDefecto;
+    const falla = esFalla(estado, criticoPorDefecto, config);
 
-    if (config) {
-      if (config.valorFalla === "ignorar" || config.valorFalla === "ninguno") {
-        esFalla = false;
-      } else {
-        esFalla = est === config.valorFalla.toLowerCase().trim();
-        critico = config.critico;
-      }
-    } else {
-      // Lógica estándar por defecto
-      if (criticoPorDefecto) {
-        esFalla =
-          est === "si" || est === "malo" || est === "x" || est === "defectuoso";
-      } else {
-        esFalla =
-          est === "no" || est === "malo" || est === "x" || est === "defectuoso";
-      }
-    }
-
-    if (esFalla) {
+    if (falla) {
       return (
         <span
           className={`px-2 py-0.5 font-bold border rounded-lg text-xs flex items-center gap-1 w-fit ${
@@ -603,6 +589,16 @@ export default function ReportesMovilPage() {
                           ))}
                         </div>
                       )}
+
+                      {/* Piezas con falla sobre el plano del modelo */}
+                      <div className="pt-2.5">
+                        <PiezasFallaReporte
+                          modeloId={insp.equipo.modeloId}
+                          fallas={insp.piezasFalla ?? []}
+                          nombreItem={(itemId) => insp.respuestas.find((r) => r.itemId === itemId)?.item.nombre}
+                          apilado
+                        />
+                      </div>
 
                       {/* Notas particulares del Equipo */}
                       {insp.observacion && (
