@@ -30,8 +30,9 @@ export const LayoutWrapper = ({ children }: { children: React.ReactNode }) => {
     });
   };
 
-  // Si estamos en la página de login o rutas móviles, no renderizamos la barra lateral, superior ni footer
-  const isNoLayoutPage = pathname === "/login" || pathname.startsWith("/movil");
+  // Si estamos en la página de login, rutas móviles o vistas para imprimir, no renderizamos la barra lateral, superior ni footer
+  const isNoLayoutPage =
+    pathname === "/login" || pathname.startsWith("/movil") || pathname.endsWith("/imprimir");
 
   if (isNoLayoutPage) {
     return (
