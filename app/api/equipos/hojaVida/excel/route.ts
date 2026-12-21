@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import ExcelJS from "exceljs";
 import prisma from "@/lib/prisma";
 import { BRAND } from "@/lib/brand";
+import {
+  COLOR, bordeFino, conMarca, fechaCorta, filaEncabezados, filaSeccion, filaTitulo, nombreArchivo, relleno, respuestaExcel,
+} from "@/lib/excel/estilos";
 import { equipoIdDeQuery } from "@/lib/params";
 import { cargarEquipoConPlantilla, incluirRegistro, registroAJson } from "@/lib/hoja-vida-db";
 import type { RegistroHojaVida } from "@/lib/hoja-vida";
@@ -13,38 +16,11 @@ import type { RegistroHojaVida } from "@/lib/hoja-vida";
  * - Hoja 2: historial con todos los registros del equipo.
  */
 
-const COLOR = {
-  grafito: "FF111417",
-  grafitoMedio: "FF353B42",
-  marca: "FF5C8C27",
-  marcaClaro: "FFF3F9EA",
-  marcaSuave: "FFE4F2CF",
-  gris: "FFF4F5F6",
-  borde: "FFD5D9DD",
-  falla: "FFB91C1C",
-};
-
-const relleno = (argb: string): ExcelJS.Fill => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
-const bordeFino: Partial<ExcelJS.Borders> = {
-  top: { style: "thin", color: { argb: COLOR.borde } },
-  left: { style: "thin", color: { argb: COLOR.borde } },
-  bottom: { style: "thin", color: { argb: COLOR.borde } },
-  right: { style: "thin", color: { argb: COLOR.borde } },
-};
-
-// Fechas de calendario guardadas a medianoche UTC
-const fechaCorta = (iso: string | null) => {
-  if (!iso) return "";
-  const d = new Date(iso);
-  return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`;
-};
 const horaCorta = (iso: string | null) => {
   if (!iso) return "";
   const d = new Date(iso);
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
-
-const nombreArchivo = (s: string) => s.replace(/[^\w.-]+/g, "_");
 
 export async function GET(request: Request) {
   try {
@@ -86,14 +62,7 @@ export async function GET(request: Request) {
     hojaRegistro(workbook, equipo, plantilla, registro);
     hojaHistorial(workbook, equipo, plantilla, registros);
 
-    const buffer = await workbook.xlsx.writeBuffer();
-    const archivo = nombreArchivo(`HojaVida_${equipo.codigo}_${registro.fecha.slice(0, 10)}.xlsx`);
-    return new NextResponse(buffer as ArrayBuffer, {
-      headers: {
-        "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename="${archivo}"`,
-      },
-    });
+    return await respuestaExcel(workbook, nombreArchivo(`HojaVida_${equipo.codigo}_${registro.fecha.slice(0, 10)}.xlsx`));
   } catch (error) {
     console.error("Error al exportar la hoja de vida:", error);
     return NextResponse.json({ message: "Error al generar el Excel de la hoja de vida" }, { status: 500 });
@@ -114,12 +83,7 @@ function hojaRegistro(wb: ExcelJS.Workbook, equipo: Equipo, plantilla: Plantilla
     { width: 7 }, { width: 8 }, { width: 7 }, { width: 38 },
   ];
 
-  const titulo = ws.addRow([`${BRAND.nombre} — HOJA DE VIDA · ${equipo.tipoEquipo.nombre.toUpperCase()}`]);
-  ws.mergeCells(titulo.number, 1, titulo.number, 8);
-  titulo.height = 30;
-  titulo.getCell(1).font = { bold: true, size: 15, color: { argb: "FFFFFFFF" } };
-  titulo.getCell(1).fill = relleno(COLOR.grafito);
-  titulo.getCell(1).alignment = { vertical: "middle", indent: 1 };
+  filaTitulo(ws, conMarca(`HOJA DE VIDA · ${equipo.tipoEquipo.nombre.toUpperCase()}`), 8);
   ws.addRow([]);
 
   // Datos del registro en pares etiqueta / valor (cuatro pares por fila)
@@ -157,22 +121,12 @@ function hojaRegistro(wb: ExcelJS.Workbook, equipo: Equipo, plantilla: Plantilla
   }
   ws.addRow([]);
 
-  const encabezado = ws.addRow(["#", "Tarea de verificación", "Criterio de aceptación", "Método", "OK", "FALLA", "NA", "Observaciones"]);
-  encabezado.eachCell((c) => {
-    c.font = { bold: true, size: 9, color: { argb: "FFFFFFFF" } };
-    c.fill = relleno(COLOR.grafitoMedio);
-    c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
-    c.border = bordeFino;
-  });
+  filaEncabezados(ws, ["#", "Tarea de verificación", "Criterio de aceptación", "Método", "OK", "FALLA", "NA", "Observaciones"]);
 
   for (const s of plantilla.secciones) {
     const items = s.items.filter((i) => i.activo || r.items.some((v) => v.itemId === i.id));
     if (items.length === 0) continue;
-    const filaSeccion = ws.addRow([`${s.codigo ? `${s.codigo}. ` : ""}${s.nombre}`.toUpperCase()]);
-    ws.mergeCells(filaSeccion.number, 1, filaSeccion.number, 8);
-    filaSeccion.getCell(1).font = { bold: true, size: 10, color: { argb: COLOR.marca } };
-    filaSeccion.getCell(1).fill = relleno(COLOR.marcaClaro);
-    filaSeccion.getCell(1).border = bordeFino;
+    filaSeccion(ws, `${s.codigo ? `${s.codigo}. ` : ""}${s.nombre}`.toUpperCase(), 8);
 
     for (const i of items) {
       const v = r.items.find((x) => x.itemId === i.id);
@@ -194,7 +148,7 @@ function hojaRegistro(wb: ExcelJS.Workbook, equipo: Equipo, plantilla: Plantilla
     ws.addRow([]);
     const t = ws.addRow(["FALLAS DETECTADAS"]);
     ws.mergeCells(t.number, 1, t.number, 8);
-    t.getCell(1).font = { bold: true, size: 10, color: { argb: "FFFFFFFF" } };
+    t.getCell(1).font = { bold: true, size: 10, color: { argb: COLOR.blanco } };
     t.getCell(1).fill = relleno(COLOR.grafitoMedio);
     for (let i = 0; i < fallas.length; i += 2) {
       const celdas = [fallas[i], fallas[i + 1]];
@@ -243,15 +197,15 @@ function hojaHistorial(wb: ExcelJS.Workbook, equipo: Equipo, plantilla: Plantill
     ...campos.map((c) => (c.unidad ? `${c.nombre} (${c.unidad})` : c.nombre)),
     "Ítems OK", "Ítems en falla", "Detalle de ítems en falla", "Fallas marcadas", "Observaciones", "Técnico",
   ];
-  const titulo = ws.addRow([`${BRAND.nombre} — Historial de hoja de vida · ${equipo.codigo} (${equipo.tipoEquipo.nombre})`]);
+  const titulo = ws.addRow([conMarca(`Historial de hoja de vida · ${equipo.codigo} (${equipo.tipoEquipo.nombre})`)]);
   ws.mergeCells(titulo.number, 1, titulo.number, columnas.length);
-  titulo.getCell(1).font = { bold: true, size: 13, color: { argb: "FFFFFFFF" } };
+  titulo.getCell(1).font = { bold: true, size: 13, color: { argb: COLOR.blanco } };
   titulo.getCell(1).fill = relleno(COLOR.grafito);
   titulo.height = 24;
   ws.addRow([]);
   const encabezado = ws.addRow(columnas);
   encabezado.eachCell((c) => {
-    c.font = { bold: true, size: 9, color: { argb: "FFFFFFFF" } };
+    c.font = { bold: true, size: 9, color: { argb: COLOR.blanco } };
     c.fill = relleno(COLOR.grafitoMedio);
     c.alignment = { wrapText: true, vertical: "middle" };
     c.border = bordeFino;
