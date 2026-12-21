@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { normalizarBackup } from "@/lib/backup";
+import { RUTA_PLANO, detectarImagen, escribirArchivo } from "@/lib/almacenamiento";
 import type { Prisma } from "@/app/generated/prisma/client";
 
 // Función para manejar la solicitud POST de importación de backup
@@ -16,6 +17,17 @@ export async function POST(request: Request) {
       );
     }
     const data = normalizarBackup(recibido);
+
+    // Imágenes de los planos (respaldos desde la fase 4). Se validan antes de
+    // tocar la base y se escriben en disco solo si la restauración salió bien.
+    const archivos: { ruta: string; datos: Buffer }[] = [];
+    for (const [ruta, a] of Object.entries((recibido.archivosDespiece ?? {}) as Record<string, { base64?: string }>)) {
+      const datos = typeof a?.base64 === "string" ? Buffer.from(a.base64, "base64") : null;
+      if (!RUTA_PLANO.test(ruta) || !datos || !detectarImagen(datos)) {
+        return NextResponse.json({ message: `Imagen de plano no válida en el respaldo: ${ruta}` }, { status: 400 });
+      }
+      archivos.push({ ruta, datos });
+    }
 
     // Iniciar una transacción para asegurar que todas las operaciones se realicen correctamente (si una falla, se revierte todo)
     await prisma.$transaction(async (tx) => {
@@ -208,8 +220,13 @@ export async function POST(request: Request) {
       }
     });
 
+    for (const a of archivos) await escribirArchivo(a.ruta, a.datos);
+
     return NextResponse.json({
-      message: "Base de datos restaurada correctamente",
+      message:
+        archivos.length > 0
+          ? `Base de datos restaurada correctamente (${archivos.length} ${archivos.length === 1 ? "imagen de plano" : "imágenes de planos"})`
+          : "Base de datos restaurada correctamente",
     });
   } catch (error: any) {
     return NextResponse.json(

@@ -16,6 +16,8 @@ export const MAX_BYTES_FOTO = 8 * 1024 * 1024;
 
 // Ruta relativa válida de una foto de falla
 export const RUTA_FOTO = /^fotos\/\d{4}-\d{2}\/[0-9a-f-]{36}\.(jpg|png)$/;
+// Ruta relativa válida de un plano (subido o heredado de la migración)
+export const RUTA_PLANO = /^(despieces\/\d+|legado)\/[A-Za-z0-9._-]+\.(png|jpg|svg)$/;
 
 export type TipoImagen = { mime: string; ext: string };
 
@@ -34,6 +36,15 @@ export async function guardarArchivo(carpeta: string, ext: string, datos: Buffer
   await fs.mkdir(path.dirname(abs), { recursive: true });
   await fs.writeFile(abs, datos);
   return relativa;
+}
+
+// Escribe en una ruta relativa dada (restaurar un respaldo); no sobrescribe si el contenido es el mismo
+export async function escribirArchivo(relativa: string, datos: Buffer): Promise<void> {
+  const abs = rutaAbsoluta(relativa);
+  const actual = await fs.readFile(abs).catch(() => null);
+  if (actual && actual.equals(datos)) return;
+  await fs.mkdir(path.dirname(abs), { recursive: true });
+  await fs.writeFile(abs, datos);
 }
 
 export async function leerArchivo(relativa: string): Promise<Buffer | null> {

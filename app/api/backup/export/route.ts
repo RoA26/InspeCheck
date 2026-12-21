@@ -1,10 +1,27 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { leerArchivo } from "@/lib/almacenamiento";
+
+/**
+ * Imágenes de los planos de despiece, en base64 y por ruta, para que el
+ * respaldo se pueda restaurar en otro servidor. Las fotos de las fallas no se
+ * incluyen (pesarían demasiado): quedan en la carpeta de uploads del servidor.
+ */
+async function archivosDePlanos(planos: { archivo: string; mime: string }[]) {
+  const archivos: Record<string, { mime: string; base64: string }> = {};
+  for (const p of planos) {
+    if (archivos[p.archivo]) continue;
+    const datos = await leerArchivo(p.archivo);
+    if (datos) archivos[p.archivo] = { mime: p.mime, base64: datos.toString("base64") };
+  }
+  return archivos;
+}
 
 // Función para manejar la solicitud GET de exportación de backup
 export async function GET() {
   try {
     // Obtener todos los datos de las tablas relevantes para el backup
+    const despieces = await prisma.despiece.findMany();
     const backupData = {
       usuarios: await prisma.usuarios.findMany(),
       ubicaciones: await prisma.ubicaciones.findMany(),
@@ -32,9 +49,10 @@ export async function GET() {
       hojaVidaRegistroItems: await prisma.hojaVidaRegistroItem.findMany(),
       hojaVidaRegistroCampos: await prisma.hojaVidaRegistroCampo.findMany(),
       hojaVidaRegistroFallas: await prisma.hojaVidaRegistroFalla.findMany(),
-      despieces: await prisma.despiece.findMany(),
+      despieces,
       despieceMarcadores: await prisma.despieceMarcador.findMany(),
       inspeccionPiezaFallas: await prisma.inspeccionPiezaFalla.findMany(),
+      archivosDespiece: await archivosDePlanos(despieces),
     };
 
     return new Response(JSON.stringify(backupData, null, 2), {
