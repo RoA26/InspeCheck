@@ -96,7 +96,9 @@ export default function Impresion({ jornada, detalles }: ImpresionProps) {
     try {
       const res = await fetch(`/api/reportes/inspeccion/${jornada.id}/pdf`);
       if (!res.ok) {
-        throw new Error("No se pudo generar el archivo PDF");
+        // El servidor explica el motivo (por ejemplo, otra conversión en curso)
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.message || "No se pudo generar el archivo PDF");
       }
 
       const blob = await res.blob();
