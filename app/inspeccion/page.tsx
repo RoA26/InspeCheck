@@ -1087,7 +1087,7 @@ export default function InspeccionPage() {
           <div className="space-y-1">
             <h3 className="text-xl font-bold">¡Jornada Registrada!</h3>
             <p className="text-xs text-gray-400">
-              El recorrido en **{jornada?.ubicacion.nombre}** se guardó correctamente.
+              El recorrido en <strong className="font-semibold text-graphite-700">{jornada?.ubicacion.nombre}</strong> se guardó correctamente.
             </p>
           </div>
 
