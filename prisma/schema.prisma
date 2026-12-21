@@ -170,16 +170,20 @@ model JornadasInspeccion {
 
 // 7. Inspecciones individuales por equipo
 model Inspecciones {
-  id          Int       @id @default(autoincrement())
-  jornadaId   Int
-  equipoId    Int
-  horaInicio  DateTime?
-  horaFin     DateTime?
-  observacion String?
+  id             Int       @id @default(autoincrement())
+  jornadaId      Int
+  equipoId       Int
+  horaInicio     DateTime?
+  horaFin        DateTime?
+  observacion    String?
   // false mientras es un borrador del autoguardado
-  completa    Boolean   @default(false)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  completa       Boolean   @default(false)
+  // Equipo que no se pudo inspeccionar en la jornada (fuera de servicio, sin
+  // acceso…): cuenta para poder finalizarla, pero no como inspección
+  noAplica       Boolean   @default(false)
+  motivoNoAplica String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   // Relaciones
   jornada     JornadasInspeccion     @relation(fields: [jornadaId], references: [id])
