@@ -3,7 +3,6 @@
 import Link from "next/link";
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  X,
   FileSpreadsheet,
   Calendar,
   User,
@@ -17,6 +16,7 @@ import {
   Settings2,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
+import Dialogo, { CuerpoDialogo, PieDialogo } from "@/app/components/Dialogo";
 import {
   ESTADOS_ITEM,
   type EstadoItem,
@@ -318,9 +318,8 @@ export default function HojaVida({ equipoId, onClose, onSaved }: Props) {
 
   if (!datos) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center">
-        <div className="absolute inset-0 bg-graphite-950/40" onClick={onClose} />
-        <div className="relative bg-white rounded-2xl p-6 z-10 shadow-lg max-w-md">
+      <Dialogo encima pantallaCompleta={false} titulo="Hoja de vida del equipo" onCerrar={onClose}>
+        <CuerpoDialogo>
           {error ? (
             <>
               <p className="text-sm font-semibold text-red-600">{error}</p>
@@ -331,8 +330,8 @@ export default function HojaVida({ equipoId, onClose, onSaved }: Props) {
           ) : (
             <span className="font-bold text-slate-700">Cargando hoja de vida…</span>
           )}
-        </div>
-      </div>
+        </CuerpoDialogo>
+      </Dialogo>
     );
   }
 
@@ -340,7 +339,7 @@ export default function HojaVida({ equipoId, onClose, onSaved }: Props) {
   const pestaña = (id: typeof activeTab, texto: string, contador?: number) => (
     <button
       onClick={() => setActiveTab(id)}
-      className={`px-4 py-3 text-sm font-bold border-b-2 transition-all cursor-pointer flex items-center gap-2 ${
+      className={`shrink-0 whitespace-nowrap px-4 py-3 text-sm font-bold border-b-2 transition-all cursor-pointer flex items-center gap-2 ${
         activeTab === id
           ? "border-brand-600 text-brand-700"
           : "border-transparent text-slate-500 hover:text-slate-700"
@@ -354,46 +353,39 @@ export default function HojaVida({ equipoId, onClose, onSaved }: Props) {
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="absolute inset-0 bg-graphite-950/40 backdrop-blur-xs" onClick={onClose} />
-      <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-6xl max-h-[90vh] overflow-hidden flex flex-col z-10 border border-slate-100">
-        {/* Encabezado */}
-        <div className="bg-white px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-4">
-          <div className="min-w-0">
-            <h2 className="text-xl font-bold text-slate-900">Hoja de vida del equipo</h2>
-            <p className="text-xs text-slate-500 font-semibold uppercase mt-0.5 tracking-wider truncate">
-              {equipo.codigo} · {equipo.tipoEquipo.nombre} · {equipo.modelo} · {equipo.ubicacion}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {plantilla && registros.length > 0 && (
+    <Dialogo
+      encima
+      ancho="6xl"
+      altoFijo
+      titulo="Hoja de vida del equipo"
+      descripcion={
+        <span className="block text-xs font-semibold uppercase tracking-wider truncate">
+          {equipo.codigo} · {equipo.tipoEquipo.nombre} · {equipo.modelo} · {equipo.ubicacion}
+        </span>
+      }
+      onCerrar={onClose}
+      bloqueado={saving}
+      acciones={
+            plantilla && registros.length > 0 && (
               <a
                 href={`/api/equipos/hojaVida/excel?equipoId=${equipoId}${detalle ? `&registroId=${detalle.id}` : ""}`}
                 className="px-4 py-2 rounded-xl bg-brand-50 text-brand-700 hover:bg-brand-100 transition font-bold text-sm flex items-center gap-2 border border-brand-200"
                 title={detalle ? "Exporta el registro abierto y el historial" : "Exporta el registro más reciente y el historial"}
               >
                 <FileSpreadsheet size={18} />
-                Exportar Excel
+                <span className="hidden sm:inline">Exportar Excel</span>
               </a>
-            )}
-            <button
-              onClick={onClose}
-              aria-label="Cerrar"
-              className="p-2 rounded-xl text-slate-400 hover:bg-slate-50 hover:text-slate-600 transition-all"
-            >
-              <X size={18} />
-            </button>
-          </div>
-        </div>
-
-        {/* Pestañas */}
-        <div className="flex border-b border-slate-100 bg-slate-50/50 px-6">
+            )
+      }
+    >
+        {/* Pestañas (se deslizan si no caben) */}
+        <div className="flex shrink-0 overflow-x-auto no-scrollbar border-b border-slate-100 bg-slate-50/50 px-2 sm:px-6">
           {pestaña("ficha", form?.id ? "Corregir registro" : "Nuevo registro")}
           {pestaña("historial", "Historial", registros.length)}
           {pestaña("bitacora", "Bitácora")}
         </div>
 
-        <div className="p-6 space-y-6 flex-1 overflow-y-auto">
+        <CuerpoDialogo className="p-4 sm:p-6 space-y-6">
           {error && (
             <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
           )}
@@ -679,10 +671,9 @@ export default function HojaVida({ equipoId, onClose, onSaved }: Props) {
           ) : activeTab === "bitacora" ? (
             <Bitacora eventos={timeline} />
           ) : null}
-        </div>
+        </CuerpoDialogo>
 
-        {/* Pie */}
-        <div className="bg-white px-6 py-4 border-t border-slate-100 flex justify-between gap-3">
+        <PieDialogo className="justify-between">
           <div>
             {activeTab === "historial" && plantilla && (
               <button
@@ -713,9 +704,8 @@ export default function HojaVida({ equipoId, onClose, onSaved }: Props) {
               </button>
             )}
           </div>
-        </div>
-      </div>
-    </div>
+        </PieDialogo>
+    </Dialogo>
   );
 }
 

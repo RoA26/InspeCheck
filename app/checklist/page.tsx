@@ -6,7 +6,6 @@ import {
   Search,
   Pencil,
   Trash2,
-  X,
   ArrowUp,
   ArrowDown,
   Info,
@@ -14,6 +13,7 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 
+import Dialogo, { CuerpoDialogo, PieDialogo } from "@/app/components/Dialogo";
 type ChecklistItem = {
   id: number;
   nombre: string;
@@ -60,6 +60,16 @@ const FORM_INICIAL: ItemForm = {
   critico: false,
   obligatorio: true,
   excelColumn: "",
+};
+
+// Nombre de cada tipo de respuesta (el mismo que muestra la tabla)
+const ETIQUETA_TIPO: Record<string, string> = {
+  boolean: "Sí / No / Malo",
+  si_no_malo: "Sí / No / Malo",
+  ok_no: "OK / NO",
+  chulo_x: "✓ / ✗",
+  si_no: "Sí / No",
+  text: "Texto Libre",
 };
 
 export default function ChecklistPage() {
@@ -316,7 +326,7 @@ export default function ChecklistPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-3xl font-bold text-gray-900 tracking-tight">
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
           Checklist
         </h1>
         <div className="flex items-center text-sm text-gray-500">
@@ -400,7 +410,78 @@ export default function ChecklistPage() {
               )}
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Teléfono: tarjetas (la tabla queda desde 768 px) */}
+            <ul className="md:hidden divide-y divide-gray-100">
+              {cargandoItems ? (
+                <li className="px-4 py-10 text-center text-gray-400 text-sm">Cargando ítems...</li>
+              ) : itemsFiltrados.length === 0 ? (
+                <li className="px-4 py-10 text-center text-gray-400 text-sm">No se encontraron ítems de checklist</li>
+              ) : (
+                itemsFiltrados.map((it) => (
+                  <li key={it.id} className="flex items-start gap-2 px-4 py-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start gap-2">
+                        <span className="min-w-0 flex-1 text-sm font-bold text-gray-800">{it.nombre}</span>
+                        <span
+                          className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                            it.activo
+                              ? "bg-green-50 text-green-700 border border-green-200"
+                              : "bg-red-50 text-red-700 border border-red-200"
+                          }`}
+                        >
+                          {it.activo ? "Activo" : "Inactivo"}
+                        </span>
+                      </div>
+                      {it.descripcion && <p className="mt-0.5 text-xs text-gray-500 line-clamp-2">{it.descripcion}</p>}
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="px-2 py-0.5 rounded-full font-medium bg-gray-100 text-gray-700">
+                          {ETIQUETA_TIPO[it.tipo] ?? it.tipo}
+                        </span>
+                        {it.columnMapping?.column ? (
+                          <span className="font-semibold text-brand-700">Columna {it.columnMapping.column}</span>
+                        ) : it.activo ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 font-bold text-amber-700">
+                            <TriangleAlert size={11} />
+                            Sin columna
+                          </span>
+                        ) : null}
+                        <span className="text-gray-500">Orden {it.orden}</span>
+                        {it.critico && (
+                          <span className="px-1.5 py-0.5 bg-red-50 text-red-600 border border-red-100 font-bold rounded uppercase tracking-wider">
+                            Condición de Falla
+                          </span>
+                        )}
+                        {!it.obligatorio && (
+                          <span className="px-1.5 py-0.5 bg-amber-50 text-amber-600 border border-amber-100 font-bold rounded uppercase tracking-wider">
+                            Opcional
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    {esAdmin && (
+                      <div className="-mr-2 flex shrink-0 flex-col">
+                        <button
+                          onClick={() => abrirEditarItem(it)}
+                          className="flex h-11 w-11 items-center justify-center rounded-full text-amber-600 active:bg-amber-50"
+                          aria-label={`Editar ${it.nombre}`}
+                        >
+                          <Pencil size={18} />
+                        </button>
+                        <button
+                          onClick={() => void eliminarItem(it.id, it.nombre)}
+                          className="flex h-11 w-11 items-center justify-center rounded-full text-red-600 active:bg-red-50"
+                          aria-label={`Eliminar ${it.nombre}`}
+                        >
+                          <Trash2 size={18} />
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                ))
+              )}
+            </ul>
+
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-gray-50/50">
@@ -704,31 +785,14 @@ export default function ChecklistPage() {
 
       {/* MODAL PARA CREAR O EDITAR ÍTEM */}
       {mostrarFormItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setMostrarFormItem(false)} />
-          <form
-            onSubmit={guardarItem}
-            className="relative bg-white rounded-2xl shadow-lg w-full max-w-md mx-4 p-6 z-10"
-          >
-            <div className="flex items-start justify-between gap-4 pb-4 border-b border-gray-100">
-              <div>
-                <h2 className="text-xl font-bold text-gray-900">
-                  {editandoItem ? "Editar Ítem del Checklist" : "Nuevo Ítem del Checklist"}
-                </h2>
-                <p className="text-sm text-gray-500 mt-1">
-                  Completa los datos del ítem del checklist.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMostrarFormItem(false)}
-                className="p-2 rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="mt-4 space-y-4">
+        <Dialogo
+          titulo={editandoItem ? "Editar Ítem del Checklist" : "Nuevo Ítem del Checklist"}
+          descripcion="Completa los datos del ítem del checklist."
+          onCerrar={() => setMostrarFormItem(false)}
+          onSubmit={guardarItem}
+        >
+          <CuerpoDialogo>
+            <div className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">
                   Nombre del Ítem
@@ -764,7 +828,7 @@ export default function ChecklistPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">
                     Tipo de Respuesta
@@ -885,8 +949,8 @@ export default function ChecklistPage() {
                 </label>
               </div>
             </div>
-
-            <div className="mt-6 pt-4 border-t border-gray-100 flex justify-end gap-2">
+          </CuerpoDialogo>
+          <PieDialogo>
               <button
                 type="button"
                 onClick={() => setMostrarFormItem(false)}
@@ -901,9 +965,8 @@ export default function ChecklistPage() {
               >
                 {guardandoItem ? "Guardando..." : editandoItem ? "Actualizar" : "Guardar"}
               </button>
-            </div>
-          </form>
-        </div>
+          </PieDialogo>
+        </Dialogo>
       )}
     </div>
   );

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { LogOut, User, ClipboardList, FileText, ChevronRight, Calendar, Wrench, History } from "lucide-react";
 import { useEffect, useState } from "react";
 import JornadasAbiertas from "@/app/components/jornada/JornadasAbiertas";
+import { BotonMenu } from "@/app/components/CajonMenu";
 import type { JornadaAbierta } from "@/app/components/jornada/acciones";
 
 export default function HomeMovilPage() {
@@ -42,7 +43,9 @@ export default function HomeMovilPage() {
     <div className="min-h-screen bg-slate-50 flex flex-col text-slate-800">
       {/* Header móvil - Compacto */}
       <header className="sticky top-0 z-30 bg-white border-b border-slate-100 px-4 py-2.5 flex items-center justify-between shadow-xs">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          {/* Menú completo de la aplicación (órdenes, códigos, configuración…) */}
+          <BotonMenu className="-ml-2" />
           <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-brand-500 to-indigo-600 flex items-center justify-center text-white border border-brand-200 shadow-xs shrink-0">
             <User size={18} />
           </div>

@@ -72,7 +72,7 @@ export default function OrdenesCompraPage() {
     <div className="space-y-6 pb-16">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Órdenes de compra</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">Órdenes de compra</h1>
           <p className="text-sm text-gray-500">Piezas y cantidades a pedir, con el código del cliente y el SKU Poliway. Sin precios.</p>
         </div>
         {puedeCrear && (
@@ -151,7 +151,38 @@ export default function OrdenesCompraPage() {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Teléfono: tarjetas (la tabla queda desde 768 px) */}
+          <ul className="md:hidden divide-y divide-gray-100">
+            {ordenes.map((o) => (
+              <li key={o.id}>
+                <Link
+                  href={`/ordenes-compra/${o.id}`}
+                  className={`block px-4 py-3 active:bg-brand-50/40 ${o.estado === "ANULADA" ? "text-gray-400" : ""}`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className={`font-mono text-sm font-bold ${o.estado === "ANULADA" ? "" : "text-graphite-900"}`}>{o.numero}</span>
+                    <span className="ml-auto shrink-0">
+                      <EstadoOrden estado={o.estado} />
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-sm truncate">
+                    {o.ubicacion?.nombre ?? "Sin ubicación"}
+                    {o.jornadaId ? <span className="text-gray-400"> · Jornada #{o.jornadaId}</span> : null}
+                  </p>
+                  <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-gray-500">
+                    <span className="tabular-nums">{fechaCorta(o.fecha)}</span>
+                    <span>
+                      {o.lineas} {o.lineas === 1 ? "línea" : "líneas"} · <span className="font-semibold tabular-nums">{o.unidades}</span> u.
+                    </span>
+                    <span>Códigos de {o.catalogoCliente.nombre}</span>
+                    <span>Por {o.creadaPor.user}</span>
+                  </p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
                 <tr>
@@ -192,6 +223,7 @@ export default function OrdenesCompraPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
     </div>

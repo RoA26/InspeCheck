@@ -91,52 +91,55 @@ export default function ImprimirOrdenPage({ params }: { params: Promise<{ id: st
           </p>
         )}
 
-        <table className="mt-4 w-full border-collapse">
-          <thead>
-            <tr className="bg-graphite-700 text-white print:[print-color-adjust:exact]">
-              {encabezados.map((t) => (
-                <th key={t} className="border border-gray-300 px-2 py-1.5 text-[11px] font-bold">
-                  {t}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {orden.lineas.map((l) => {
-              const aviso = l.codigoCliente && requiereAviso(l.estadoCodigo) ? ETIQUETA_ESTADO[l.estadoCodigo!] : "";
-              return (
-                <tr key={l.id} className="break-inside-avoid">
-                  <td className="border border-gray-300 px-2 py-1.5 text-center">{l.item}</td>
-                  <td className="border border-gray-300 px-2 py-1.5">{l.nombrePieza}</td>
-                  <td className="border border-gray-300 px-2 py-1.5">{l.modeloNombre}</td>
-                  <td className="border border-gray-300 px-2 py-1.5 text-center">{l.itemNumero ?? ""}</td>
-                  <td className="border border-gray-300 px-2 py-1.5">
-                    {l.codigoCliente ? <span className="font-mono font-bold">{l.codigoCliente}</span> : <span className="italic text-gray-400">{SIN_CODIGO}</span>}
-                  </td>
-                  <td
-                    className={`border border-gray-300 px-2 py-1.5 text-center text-[11px] font-bold ${
-                      aviso ? "bg-amber-50 text-amber-800 print:[print-color-adjust:exact]" : ""
-                    }`}
-                  >
-                    {aviso}
-                  </td>
-                  <td className="border border-gray-300 px-2 py-1.5 font-mono">{l.skuPoliway ?? ""}</td>
-                  <td className="border border-gray-300 px-2 py-1.5 text-center text-sm font-bold">{l.cantidad}</td>
-                  <td className="border border-gray-300 px-2 py-1.5">{l.observacion ?? ""}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-          <tfoot>
-            <tr>
-              <td colSpan={7} className="px-2 py-1.5 text-right font-bold">
-                Total de unidades
-              </td>
-              <td className="border border-gray-300 px-2 py-1.5 text-center text-sm font-bold">{orden.totalUnidades}</td>
-              <td />
-            </tr>
-          </tfoot>
-        </table>
+        {/* En pantalla chica la tabla se desplaza de lado; al imprimir, entera */}
+        <div className="mt-4 overflow-x-auto print:overflow-visible">
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="bg-graphite-700 text-white print:[print-color-adjust:exact]">
+                {encabezados.map((t) => (
+                  <th key={t} className="border border-gray-300 px-2 py-1.5 text-[11px] font-bold">
+                    {t}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {orden.lineas.map((l) => {
+                const aviso = l.codigoCliente && requiereAviso(l.estadoCodigo) ? ETIQUETA_ESTADO[l.estadoCodigo!] : "";
+                return (
+                  <tr key={l.id} className="break-inside-avoid">
+                    <td className="border border-gray-300 px-2 py-1.5 text-center">{l.item}</td>
+                    <td className="border border-gray-300 px-2 py-1.5">{l.nombrePieza}</td>
+                    <td className="border border-gray-300 px-2 py-1.5">{l.modeloNombre}</td>
+                    <td className="border border-gray-300 px-2 py-1.5 text-center">{l.itemNumero ?? ""}</td>
+                    <td className="border border-gray-300 px-2 py-1.5">
+                      {l.codigoCliente ? <span className="font-mono font-bold">{l.codigoCliente}</span> : <span className="italic text-gray-400">{SIN_CODIGO}</span>}
+                    </td>
+                    <td
+                      className={`border border-gray-300 px-2 py-1.5 text-center text-[11px] font-bold ${
+                        aviso ? "bg-amber-50 text-amber-800 print:[print-color-adjust:exact]" : ""
+                      }`}
+                    >
+                      {aviso}
+                    </td>
+                    <td className="border border-gray-300 px-2 py-1.5 font-mono">{l.skuPoliway ?? ""}</td>
+                    <td className="border border-gray-300 px-2 py-1.5 text-center text-sm font-bold">{l.cantidad}</td>
+                    <td className="border border-gray-300 px-2 py-1.5">{l.observacion ?? ""}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={7} className="px-2 py-1.5 text-right font-bold">
+                  Total de unidades
+                </td>
+                <td className="border border-gray-300 px-2 py-1.5 text-center text-sm font-bold">{orden.totalUnidades}</td>
+                <td />
+              </tr>
+            </tfoot>
+          </table>
+        </div>
         <p className="mt-6 text-[10px] text-gray-400">Generada el {fechaHora(new Date().toISOString())}</p>
       </article>
     </div>

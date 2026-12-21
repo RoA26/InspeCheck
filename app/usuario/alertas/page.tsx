@@ -367,7 +367,48 @@ export default function AlertasConfigPage() {
             <p className="text-[10px] text-slate-400">El sistema evaluará todas las inspecciones con la lógica estándar.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Teléfono: tarjetas (la tabla queda desde 768 px) */}
+          <ul className="md:hidden divide-y divide-slate-100">
+            {configsFiltradas.map((c) => (
+              <li key={c.id} className="flex items-start gap-2 py-3">
+                <div className="min-w-0 flex-1 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-slate-800">{c.equipo.codigo}</span>
+                    <span className="truncate text-[11px] font-semibold text-slate-400">{c.equipo.modelo.nombre}</span>
+                  </div>
+                  <p className="text-slate-500">{c.equipo.ubicacion.nombre}</p>
+                  <p className="mt-1 font-semibold text-slate-700">{c.item.nombre}</p>
+                  <div className="mt-1.5 flex items-center gap-1.5">
+                    <span
+                      className={`px-2 py-0.5 rounded-sm font-bold text-[10px] ${
+                        c.valorFalla === "ignorar" ? "bg-slate-100 text-slate-600" : "bg-rose-50 text-rose-700 border border-rose-100"
+                      }`}
+                    >
+                      {c.valorFalla.toUpperCase()}
+                    </span>
+                    {c.critico ? (
+                      <span className="px-2 py-0.5 bg-red-50 text-red-700 border border-red-150 rounded-lg font-bold text-[10px] uppercase">
+                        Crítico
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 bg-slate-50 text-slate-500 border border-slate-150 rounded-lg font-semibold text-[10px]">
+                        Normal
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <button
+                  onClick={() => void handleEliminar(c.id)}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-400 active:bg-red-50 active:text-red-600"
+                  aria-label="Eliminar regla personalizada"
+                >
+                  <Trash2 size={16} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-100 text-slate-400 text-[10px] font-bold uppercase tracking-wider">
@@ -443,6 +484,7 @@ export default function AlertasConfigPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 

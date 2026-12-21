@@ -132,7 +132,8 @@ export default function Impresion({ jornada, detalles }: ImpresionProps) {
         title={`Descargar Excel oficial ${BRAND.nombre}`}
       >
         <Download size={14} />
-        <span>Exportar Excel (Formato Oficial)</span>
+        <span className="hidden sm:inline">Exportar Excel (Formato Oficial)</span>
+        <span className="sm:hidden">Excel</span>
       </button>
 
       {/* Botón PDF 

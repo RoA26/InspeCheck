@@ -183,7 +183,7 @@ export default function OrdenCompraPage({ params }: { params: Promise<{ id: stri
             Órdenes de compra
           </Link>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-mono text-3xl font-bold text-gray-900 tracking-tight">{orden.numero}</h1>
+            <h1 className="font-mono text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">{orden.numero}</h1>
             <EstadoOrden estado={orden.estado} />
           </div>
           <p className="text-sm text-gray-500">
@@ -364,7 +364,7 @@ export default function OrdenCompraPage({ params }: { params: Promise<{ id: stri
 
       {/* Barra de guardado */}
       {sucio && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-graphite-800 bg-graphite-950/95 backdrop-blur px-4 py-3">
+        <div className="fixed inset-x-0 sobre-barra-inferior z-40 border-t border-graphite-800 bg-graphite-950/95 backdrop-blur px-4 py-3">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
             <p className="text-sm text-gray-300">Cambios sin guardar en {orden.numero}</p>
             <div className="flex items-center gap-2">

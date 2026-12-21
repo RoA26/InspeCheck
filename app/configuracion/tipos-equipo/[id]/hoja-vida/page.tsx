@@ -205,7 +205,7 @@ export default function EditorHojaVida({ params }: { params: Promise<{ id: strin
     <div className="space-y-6 pb-24">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Hoja de vida</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">Hoja de vida</h1>
           <div className="flex items-center text-sm text-gray-500 flex-wrap">
             <span>Configuración</span>
             <span className="mx-2 text-gray-300">/</span>
@@ -520,7 +520,7 @@ export default function EditorHojaVida({ params }: { params: Promise<{ id: strin
           </div>
 
           {/* Barra de guardado */}
-          <div className="fixed bottom-0 inset-x-0 z-30 pointer-events-none">
+          <div className="fixed sobre-barra-inferior inset-x-0 z-30 pointer-events-none">
             <div className="max-w-5xl mx-auto px-4 pb-4 flex justify-end">
               <div className="pointer-events-auto flex items-center gap-3 bg-graphite-950 text-white rounded-2xl px-4 py-3 shadow-xl">
                 <span className="text-sm text-graphite-400">

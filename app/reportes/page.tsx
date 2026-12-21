@@ -21,6 +21,7 @@ import { esFalla } from "@/lib/respuestas";
 import PiezasFallaReporte, { type PiezaFallaReporte } from "@/app/components/despiece/PiezasFallaReporte";
 import { DetalleCancelacion, EstadoJornada, MarcaIncompleta } from "@/app/components/jornada/EstadoJornada";
 
+import Dialogo, { CuerpoDialogo, PieDialogo } from "@/app/components/Dialogo";
 type Ubicacion = {
   id: number;
   nombre: string;
@@ -236,12 +237,12 @@ export default function ReportesPage() {
 
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto px-4 text-gray-900">
+    <div className="w-full space-y-6 max-w-7xl mx-auto sm:px-4 text-gray-900">
       
       {/* Encabezado */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
             <FileText className="text-brand-600" size={32} />
             Historial de Inspecciones
           </h1>
@@ -266,7 +267,7 @@ export default function ReportesPage() {
       )}
 
       {/* Panel de Filtros */}
-      <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
+      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
         <div>
           <label className="block text-sm font-bold text-gray-400 uppercase mb-1.5">Tipo de equipo</label>
           <select
@@ -337,7 +338,55 @@ export default function ReportesPage() {
 
       {/* Tabla Histórica */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Teléfono: tarjetas (la tabla queda desde 768 px) */}
+        <ul className="md:hidden divide-y divide-gray-100">
+          {cargando ? (
+            <li className="px-4 py-10 text-center text-gray-400 text-sm font-medium">Cargando historial...</li>
+          ) : jornadasFiltradas.length === 0 ? (
+            <li className="px-4 py-10 text-center text-gray-400 text-sm font-medium">
+              No se encontraron jornadas registradas con los filtros seleccionados.
+            </li>
+          ) : (
+            jornadasFiltradas.map((j) => (
+              <li key={j.id}>
+                <button
+                  type="button"
+                  onClick={() => void verDetalleJornada(j)}
+                  className="w-full px-4 py-3 text-left active:bg-brand-50/40"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-gray-800">
+                      {new Date(j.fecha).toLocaleDateString("es-ES", { timeZone: "UTC" })}
+                      {j.horaInicio
+                        ? ` - ${new Date(j.horaInicio).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+                        : ""}
+                    </span>
+                    <span className="ml-auto shrink-0">
+                      <EstadoJornada estado={j.estado} />
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-center gap-1.5 text-sm font-bold text-gray-800">
+                    <MapPin size={14} className="shrink-0 text-brand-500" />
+                    <span className="truncate">{j.ubicacion.nombre}</span>
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-gray-600">
+                    <User size={13} className="shrink-0 text-gray-400" />
+                    {j.usuario.user}
+                    <span className="ml-auto inline-flex items-center gap-1 text-brand-600">
+                      <Eye size={14} /> Ver
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-gray-500 line-clamp-2">
+                    {j.observacionGeneral ||
+                      (j.estado === "cancelada" && j.motivoCancelacion ? `Motivo: ${j.motivoCancelacion}` : "Sin comentarios")}
+                  </p>
+                </button>
+              </li>
+            ))
+          )}
+        </ul>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-gray-50/50 border-b border-gray-100">
@@ -408,37 +457,24 @@ export default function ReportesPage() {
 
       {/* MODAL DETALLADO DE INSPECCIÓN */}
       {jornadaSeleccionada && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6">
-          {/* Fondo oscuro */}
-          <div className="absolute inset-0 bg-black/50" onClick={() => setJornadaSeleccionada(null)} />
-          
-          {/* Modal Central */}
-          <div id="modal-detalle-reporte" className="relative w-full max-w-4xl max-h-[90vh] bg-white rounded-2xl shadow-2xl flex flex-col z-10 overflow-hidden animate-in fade-in zoom-in duration-200">
-            {/* Header del Panel */}
-            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50 no-print">
-              <div>
-                <span className="text-[10px] font-bold text-brand-600 bg-brand-50 border border-brand-100 px-2 py-0.5 rounded-md uppercase tracking-wider">
-                  Reporte de Recorrido
-                </span>
-                <h3 className="text-lg font-black text-gray-900 mt-1">
-                  Detalle Jornada #{jornadaSeleccionada.id}
-                </h3>
-              </div>
-              <div className="flex items-center gap-3">
-                {/* Como el Excel: solo las inspecciones completas */}
-                <Impresion jornada={jornadaSeleccionada} detalles={detallesInspecciones.filter((d) => d.completa)} />
-                <button
-                  onClick={() => setJornadaSeleccionada(null)}
-                  className="p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 rounded-full transition-all"
-                >
-                  <X size={20} />
-                </button>
-              </div>
-            </div>
+        <Dialogo
+          ancho="4xl"
+          titulo={
+            <>
+              <span className="block w-fit text-[10px] font-bold text-brand-600 bg-brand-50 border border-brand-100 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                Reporte de Recorrido
+              </span>
+              <span className="mt-1 block">Detalle Jornada #{jornadaSeleccionada.id}</span>
+            </>
+          }
+          onCerrar={() => setJornadaSeleccionada(null)}
+          acciones={
+            // Como el Excel: solo las inspecciones completas
+            <Impresion jornada={jornadaSeleccionada} detalles={detallesInspecciones.filter((d) => d.completa)} />
+          }
+        >
+            <CuerpoDialogo className="px-4 pb-6 sm:px-6 space-y-6">
 
-            {/* Contenido del Panel */}
-            <div className="flex-1 overflow-y-auto px-6 pb-6 space-y-6">
-              
               {/* Tarjeta de Resumen de Jornada */}
               <div className="bg-gray-50 rounded-2xl p-4 border border-gray-100 space-y-3 mt-6">
                 <div className="grid grid-cols-2 md:grid-cols-12 gap-3">
@@ -576,19 +612,17 @@ export default function ReportesPage() {
                   </div>
                 )}
               </div>
-            </div>
+            </CuerpoDialogo>
 
-            {/* Footer del Panel */}
-            <div className="p-4 border-t border-gray-100 bg-gray-50 flex justify-end">
+            <PieDialogo>
               <button
                 onClick={() => setJornadaSeleccionada(null)}
                 className="px-5 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-xl text-xs font-bold transition-all shadow-sm"
               >
                 Cerrar Reporte
               </button>
-            </div>
-          </div>
-        </div>
+            </PieDialogo>
+        </Dialogo>
       )}
     </div>
   );

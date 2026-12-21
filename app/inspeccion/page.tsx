@@ -36,6 +36,7 @@ import {
   type JornadaInspeccion,
 } from "@/app/components/jornada/acciones";
 
+import Dialogo, { CuerpoDialogo } from "@/app/components/Dialogo";
 type ChecklistItem = {
   id: number;
   nombre: string;
@@ -1103,29 +1104,9 @@ export default function InspeccionPage() {
 
       {/* Buscador de Equipos (Modal PC) */}
       {mostrarBuscador && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          {/* Fondo oscuro */}
-          <div 
-            className="absolute inset-0 bg-black/50" 
-            onClick={() => setMostrarBuscador(false)} 
-          />
-          {/* Modal Central */}
-          <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl flex flex-col z-10 overflow-hidden animate-in fade-in zoom-in duration-200">
-            {/* Header de Búsqueda */}
-            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
-              <h3 className="text-base font-extrabold text-gray-900">
-                Seleccionar Equipo ({equipos.length})
-              </h3>
-              <button
-                onClick={() => setMostrarBuscador(false)}
-                className="p-1.5 text-gray-400 hover:bg-gray-150 hover:text-gray-600 rounded-full transition-all"
-              >
-                <XIcon size={20} />
-              </button>
-            </div>
-
+        <Dialogo titulo={`Seleccionar Equipo (${equipos.length})`} onCerrar={() => setMostrarBuscador(false)}>
             {/* Input de Búsqueda */}
-            <div className="p-4 border-b border-gray-100">
+            <div className="shrink-0 p-4 border-b border-gray-100">
               <div className="relative">
                 <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input
@@ -1147,7 +1128,7 @@ export default function InspeccionPage() {
             </div>
 
             {/* Lista de Equipos */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-2 max-h-[350px]">
+            <CuerpoDialogo className="p-4 space-y-2 sm:max-h-[350px]">
               {equipos
                 .filter((c) => {
                   const term = terminoBusqueda.toLowerCase().trim();
@@ -1202,9 +1183,8 @@ export default function InspeccionPage() {
                     </button>
                   );
                 })}
-            </div>
-          </div>
-        </div>
+            </CuerpoDialogo>
+        </Dialogo>
       )}
 
       {dialogo === "pausar" && jornada && (

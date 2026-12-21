@@ -66,3 +66,57 @@ body {
 :focus-visible {
   outline-color: var(--color-brand-500);
 }
+
+/* Barras de desplazamiento ocultas (menú lateral, pestañas que se deslizan) */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Cajón del menú y diálogos a pantalla completa en el teléfono */
+@keyframes entrar-izquierda {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes subir {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+.animate-cajon {
+  animation: entrar-izquierda 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.animate-velo {
+  animation: aparecer 150ms ease-out;
+}
+.animate-dialogo {
+  animation: subir 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-cajon,
+  .animate-velo,
+  .animate-dialogo {
+    animation: none;
+  }
+}
+
+
+/* Barras fijas abajo (guardar cambios): en el teléfono van sobre los accesos
+   rápidos (56 px más su borde y el área segura); desde 768 px, al borde. */
+.sobre-barra-inferior {
+  bottom: calc(57px + env(safe-area-inset-bottom));
+}
+@media (min-width: 768px) {
+  .sobre-barra-inferior {
+    bottom: 0;
+  }
+}

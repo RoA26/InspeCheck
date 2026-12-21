@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { X, Search, CheckSquare, Square, Wrench, RefreshCw } from "lucide-react";
+import { Search, CheckSquare, Square, Wrench, RefreshCw } from "lucide-react";
 
+import Dialogo from "@/app/components/Dialogo";
 interface ChecklistItem {
   id: number;
   nombre: string;
@@ -119,29 +120,14 @@ export default function MapeoModal({ onClose }: MapeoModalProps) {
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs" onClick={onClose} />
-      
-      <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-5xl h-[85vh] overflow-hidden flex flex-col z-10 border border-slate-100 animate-in fade-in zoom-in-95 duration-200">
-        
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-white shrink-0">
-          <div>
-            <h2 className="text-lg font-black text-slate-800 tracking-tight">
-              Mapeo de Fallas de Inspección a Piezas de Repuesto
-            </h2>
-            <p className="text-xs text-slate-400 font-semibold mt-0.5">
-              Asocia qué repuestos físicos del catálogo deben marcarse en Crítico si falla un ítem del checklist.
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:bg-slate-50 hover:text-slate-600 transition-all border border-transparent hover:border-slate-100"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
+    <Dialogo
+      ancho="5xl"
+      altoFijo
+      titulo="Mapeo de Fallas de Inspección a Piezas de Repuesto"
+      descripcion="Asocia qué repuestos físicos del catálogo deben marcarse en Crítico si falla un ítem del checklist."
+      onCerrar={onClose}
+      bloqueado={saving}
+    >
         {/* Content Body */}
         {loading ? (
           <div className="flex-1 flex flex-col items-center justify-center text-slate-400">
@@ -149,9 +135,9 @@ export default function MapeoModal({ onClose }: MapeoModalProps) {
             <p className="text-sm font-bold">Cargando relaciones de componentes...</p>
           </div>
         ) : (
-          <div className="flex-1 flex overflow-hidden">
-            {/* Lado Izquierdo: Ítems del Checklist */}
-            <div className="w-1/3 border-r-2 border-slate-200 flex flex-col overflow-y-auto bg-slate-50/50 p-4 divide-y divide-slate-200">
+          <div className="min-h-0 flex-1 flex flex-col sm:flex-row overflow-hidden">
+            {/* Lado Izquierdo: Ítems del Checklist (arriba en el teléfono) */}
+            <div className="w-full sm:w-1/3 max-h-[38%] sm:max-h-none shrink-0 sm:shrink border-b-2 sm:border-b-0 sm:border-r-2 border-slate-200 flex flex-col overflow-y-auto bg-slate-50/50 p-4 divide-y divide-slate-200">
               <span className="text-[10px] font-bold text-slate-550 uppercase tracking-wider mb-2 block">
                 Ítems de Checklist Daily
               </span>
@@ -189,7 +175,7 @@ export default function MapeoModal({ onClose }: MapeoModalProps) {
             </div>
 
             {/* Lado Derecho: Asignar Piezas del Catálogo */}
-            <div className="w-2/3 flex flex-col overflow-hidden p-6 space-y-4">
+            <div className="w-full sm:w-2/3 min-h-0 flex-1 flex flex-col overflow-hidden p-4 sm:p-6 space-y-4">
               {selectedItem ? (
                 <>
 
@@ -285,7 +271,6 @@ export default function MapeoModal({ onClose }: MapeoModalProps) {
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </Dialogo>
   );
 }

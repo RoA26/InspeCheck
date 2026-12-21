@@ -467,6 +467,27 @@ Si algo sale mal, vuelve al estado anterior: copia `vps-antes-<fecha>.backup` al
 
 ---
 
+## Pantallas en teléfono y tablet (fase 7)
+
+Todas las pantallas funcionan desde 390 px de ancho. No hay cambios en la base de datos.
+
+| Ancho | Menú | Abajo | Tablas | Diálogos |
+|---|---|---|---|---|
+| < 640 px (teléfono) | Cajón con la hamburguesa | Accesos rápidos | Tarjetas (o desplazamiento lateral) | Pantalla completa |
+| 640–767 px | Cajón | Accesos rápidos | Tarjetas | Ventana centrada |
+| 768–1023 px (tablet) | Cajón | Pie de página | Tabla | Ventana centrada |
+| ≥ 1024 px (escritorio) | Menú lateral contraíble | Pie de página | Tabla | Ventana centrada |
+
+- **Menú**: `app/components/navegacion.tsx` es la única lista de entradas, con los roles que ven cada una (los mismos de `middleware.ts`). La usan el menú lateral, el cajón (`CajonMenu.tsx`) y la barra inferior (`BarraInferior.tsx`). Una entrada nueva se agrega solo ahí.
+- **Accesos rápidos**: Inspección (abre la vista móvil de inspección), Órdenes y Reportes. El ingeniero ve solo Órdenes y Reportes.
+- **Vista móvil** (`/movil`): se conserva. La hamburguesa del inicio móvil y la de la pantalla de inicio de la inspección abren el mismo cajón, con una entrada para volver. Con una jornada abierta, la cabecera mantiene el botón de inicio, que pide pausar.
+- **Diálogos**: `app/components/Dialogo.tsx` con `CuerpoDialogo` (lo que se desplaza) y `PieDialogo` (botones fijos). Esc cierra el de arriba.
+- **Tablas densas**: `TablaDesplazable.tsx` las desplaza dentro de su caja, con un degradado que avisa que hay más columnas.
+- **Barras fijas abajo** (guardar cambios): con la clase `sobre-barra-inferior` quedan sobre los accesos rápidos en el teléfono.
+- Una tabla ancha nunca debe ensanchar la página: la columna del contenido lleva `min-w-0`, y un contenedor con `mx-auto` necesita `w-full`.
+
+---
+
 ## Setup de un VPS nuevo (desde cero)
 
 ### 1. Verificar recursos
