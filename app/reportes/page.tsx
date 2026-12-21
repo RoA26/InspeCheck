@@ -338,7 +338,55 @@ export default function ReportesPage() {
 
       {/* Tabla Histórica */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Teléfono: tarjetas (la tabla queda desde 768 px) */}
+        <ul className="md:hidden divide-y divide-gray-100">
+          {cargando ? (
+            <li className="px-4 py-10 text-center text-gray-400 text-sm font-medium">Cargando historial...</li>
+          ) : jornadasFiltradas.length === 0 ? (
+            <li className="px-4 py-10 text-center text-gray-400 text-sm font-medium">
+              No se encontraron jornadas registradas con los filtros seleccionados.
+            </li>
+          ) : (
+            jornadasFiltradas.map((j) => (
+              <li key={j.id}>
+                <button
+                  type="button"
+                  onClick={() => void verDetalleJornada(j)}
+                  className="w-full px-4 py-3 text-left active:bg-brand-50/40"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-gray-800">
+                      {new Date(j.fecha).toLocaleDateString("es-ES", { timeZone: "UTC" })}
+                      {j.horaInicio
+                        ? ` - ${new Date(j.horaInicio).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+                        : ""}
+                    </span>
+                    <span className="ml-auto shrink-0">
+                      <EstadoJornada estado={j.estado} />
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-center gap-1.5 text-sm font-bold text-gray-800">
+                    <MapPin size={14} className="shrink-0 text-brand-500" />
+                    <span className="truncate">{j.ubicacion.nombre}</span>
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-gray-600">
+                    <User size={13} className="shrink-0 text-gray-400" />
+                    {j.usuario.user}
+                    <span className="ml-auto inline-flex items-center gap-1 text-brand-600">
+                      <Eye size={14} /> Ver
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-gray-500 line-clamp-2">
+                    {j.observacionGeneral ||
+                      (j.estado === "cancelada" && j.motivoCancelacion ? `Motivo: ${j.motivoCancelacion}` : "Sin comentarios")}
+                  </p>
+                </button>
+              </li>
+            ))
+          )}
+        </ul>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-gray-50/50 border-b border-gray-100">

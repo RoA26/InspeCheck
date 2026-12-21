@@ -5,6 +5,7 @@ import { ArrowRight, Download, FileSpreadsheet, Upload, X } from "lucide-react";
 import { EtiquetaEstado } from "@/app/components/codigos/Codigo";
 import type { ResultadoFila, VistaImportacion } from "@/lib/excel/importarCodigos";
 
+import TablaDesplazable from "@/app/components/TablaDesplazable";
 type CatalogoDestino = { id: number; nombre: string; activo: boolean };
 type Pestana = "nuevas" | "actualizaciones" | "sinCambios" | "noEmparejadas";
 
@@ -269,7 +270,7 @@ export function ImportarCodigos({
                   ))}
                 </div>
 
-                <div className="mt-3 overflow-x-auto rounded-xl border border-gray-200">
+                <TablaDesplazable className="mt-3 overflow-hidden rounded-xl border border-gray-200">
                   <table className="w-full text-sm">
                     <thead className="bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
                       <tr>
@@ -331,7 +332,7 @@ export function ImportarCodigos({
                       )}
                     </tbody>
                   </table>
-                </div>
+                </TablaDesplazable>
               </div>
             </>
           )}

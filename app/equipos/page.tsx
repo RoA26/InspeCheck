@@ -525,7 +525,68 @@ export default function EquiposPage() {
           )}
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Teléfono: tarjetas (la tabla queda desde 768 px) */}
+        <ul className="md:hidden divide-y divide-gray-100">
+          {cargando ? (
+            <li className="px-4 py-10 text-center text-gray-400">Cargando equipos...</li>
+          ) : equiposPagina.length === 0 ? (
+            <li className="px-4 py-10 text-center text-gray-400">No se encontraron equipos</li>
+          ) : (
+            equiposPagina.map((cn) => (
+              <li key={cn.id} className="flex items-stretch">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSeleccionado(cn);
+                    setMostrarDetalle(true);
+                  }}
+                  className="min-w-0 flex-1 px-4 py-3 text-left active:bg-brand-50/40"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-gray-800">{cn.codigo}</span>
+                    <span className="text-[11px] font-semibold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded-md border border-brand-100">
+                      {cn.orden}
+                    </span>
+                    <span className={`ml-auto px-2 py-0.5 rounded-full text-[11px] font-semibold ${obtenerBadgeEstado(cn.estado)}`}>
+                      {capitalizar(cn.estado)}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-sm text-gray-700 truncate">
+                    {cn.tipoEquipo.nombre} · {cn.modelo.nombre}
+                  </p>
+                  <p className="text-xs text-gray-500 truncate">
+                    {cn.ubicacion.nombre}
+                    {cn.serie ? ` · Serie ${cn.serie}` : ""}
+                  </p>
+                </button>
+                {(puedeEditar || puedeEliminar) && (
+                  <div className="flex shrink-0 items-center pr-2">
+                    {puedeEditar && (
+                      <button
+                        onClick={() => abrirEditar(cn)}
+                        className="flex h-11 w-11 items-center justify-center rounded-full text-amber-600 active:bg-amber-50"
+                        aria-label={`Editar ${cn.codigo}`}
+                      >
+                        <Pencil size={18} />
+                      </button>
+                    )}
+                    {puedeEliminar && (
+                      <button
+                        onClick={() => void eliminarEquipo(cn.id, cn.codigo)}
+                        className="flex h-11 w-11 items-center justify-center rounded-full text-red-600 active:bg-red-50"
+                        aria-label={`Eliminar ${cn.codigo}`}
+                      >
+                        <Trash2 size={18} />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </li>
+            ))
+          )}
+        </ul>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-gray-50/50">

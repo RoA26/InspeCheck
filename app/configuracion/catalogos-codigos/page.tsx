@@ -11,6 +11,7 @@ import {
   type EstadoCodigo, type TipoCatalogo,
 } from "@/lib/codigos";
 
+import TablaDesplazable from "@/app/components/TablaDesplazable";
 type Catalogo = {
   id: number;
   nombre: string;
@@ -370,7 +371,7 @@ export default function CatalogosCodigosPage() {
                   Este catálogo aún no tiene códigos. Impórtalos desde Excel o agrégalos en el despiece de cada modelo.
                 </p>
               ) : (
-                <div className="overflow-x-auto">
+                <TablaDesplazable>
                   <table className="w-full text-sm">
                     <thead className="bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
                       <tr>
@@ -477,7 +478,7 @@ export default function CatalogosCodigosPage() {
                       )}
                     </tbody>
                   </table>
-                </div>
+                </TablaDesplazable>
               )}
             </section>
           )}

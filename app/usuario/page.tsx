@@ -198,8 +198,8 @@ export default function UsuarioConfigPage() {
       )}
 
       {/* PANEL DE CONTROL DE USUARIOS (Ancho Completo) */}
-      <div className="bg-white rounded-2xl border border-gray-150 shadow-sm overflow-hidden p-5 space-y-4">
-        <div className="flex items-center justify-between">
+      <div className="bg-white rounded-2xl border border-gray-150 shadow-sm overflow-hidden p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <User className="text-brand-600" size={22} />
             <h2 className="text-lg font-black">Listado de Usuarios</h2>
@@ -213,7 +213,56 @@ export default function UsuarioConfigPage() {
           </button>
         </div>
 
-        <div className="overflow-x-auto border border-gray-100 rounded-xl">
+        {/* Teléfono: tarjetas (la tabla queda desde 768 px) */}
+        <ul className="md:hidden divide-y divide-gray-100 border border-gray-100 rounded-xl">
+          {cargando ? (
+            <li className="px-4 py-10 text-center text-gray-400 italic font-medium">Cargando listado de usuarios...</li>
+          ) : usuarios.length === 0 ? (
+            <li className="px-4 py-10 text-center text-gray-400 italic font-medium">No se encontraron usuarios registrados.</li>
+          ) : (
+            usuarios.map((u) => (
+              <li key={u.id} className="flex items-center gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <div
+                      className={`w-2.5 h-2.5 rounded-full shrink-0 ${u.enLinea ? "bg-green-500 animate-pulse" : "bg-gray-300"}`}
+                      title={u.enLinea ? "En línea" : "Desconectado"}
+                    />
+                    <span className="truncate text-sm font-bold text-gray-800">{u.user}</span>
+                    <span
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold border uppercase ${
+                        u.role === "admin"
+                          ? "bg-red-50 border-red-200 text-red-700"
+                          : u.role === "ingeniero"
+                            ? "bg-amber-50 border-amber-200 text-amber-700"
+                            : "bg-brand-50 border-brand-200 text-brand-700"
+                      }`}
+                    >
+                      {u.role}
+                    </span>
+                  </div>
+                  <p className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-gray-500">
+                    <span className={`inline-flex items-center gap-1 font-semibold ${u.activo ? "text-green-600" : "text-red-500"}`}>
+                      {u.activo ? <UserCheck size={13} /> : <UserX size={13} />}
+                      {u.activo ? "Activo" : "Inactivo"}
+                    </span>
+                    <span>Última conexión: {u.ultimaConexion ? new Date(u.ultimaConexion).toLocaleString() : "Nunca"}</span>
+                  </p>
+                </div>
+                <button
+                  onClick={() => abrirModalEditar(u)}
+                  className="flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2.5 text-xs font-bold text-brand-600 active:bg-brand-50"
+                  title="Editar usuario"
+                >
+                  <Edit size={14} />
+                  Editar
+                </button>
+              </li>
+            ))
+          )}
+        </ul>
+
+        <div className="hidden md:block overflow-x-auto border border-gray-100 rounded-xl">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-gray-50/50 border-b border-gray-100 text-xs font-bold text-gray-500 uppercase tracking-wider">

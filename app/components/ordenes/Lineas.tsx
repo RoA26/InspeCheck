@@ -7,6 +7,7 @@ import {
   CLASE_ESTADO_ORDEN, ETIQUETA_ESTADO_ORDEN, type DatosPiezaLinea, type EstadoOrden, type PiezaBuscada,
 } from "@/lib/ordenes-tipos";
 
+import TablaDesplazable from "@/app/components/TablaDesplazable";
 /** Línea en edición: datos de la pieza + cantidad y observación. */
 export type LineaEditable = DatosPiezaLinea & { cantidad: number; observacion: string; equipos?: string[] };
 
@@ -55,7 +56,7 @@ export function TablaLineas({
   const total = lineas.reduce((s, l) => s + (Number.isFinite(l.cantidad) ? l.cantidad : 0), 0);
 
   return (
-    <div className="overflow-x-auto">
+    <TablaDesplazable>
       <table className="w-full text-sm">
         <thead className="bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
           <tr>
@@ -166,7 +167,7 @@ export function TablaLineas({
           </tfoot>
         )}
       </table>
-    </div>
+    </TablaDesplazable>
   );
 }
 

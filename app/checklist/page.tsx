@@ -62,6 +62,16 @@ const FORM_INICIAL: ItemForm = {
   excelColumn: "",
 };
 
+// Nombre de cada tipo de respuesta (el mismo que muestra la tabla)
+const ETIQUETA_TIPO: Record<string, string> = {
+  boolean: "Sí / No / Malo",
+  si_no_malo: "Sí / No / Malo",
+  ok_no: "OK / NO",
+  chulo_x: "✓ / ✗",
+  si_no: "Sí / No",
+  text: "Texto Libre",
+};
+
 export default function ChecklistPage() {
   const role = useAuthStore((state) => state.role);
   const esAdmin = role === "admin";
@@ -400,7 +410,78 @@ export default function ChecklistPage() {
               )}
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Teléfono: tarjetas (la tabla queda desde 768 px) */}
+            <ul className="md:hidden divide-y divide-gray-100">
+              {cargandoItems ? (
+                <li className="px-4 py-10 text-center text-gray-400 text-sm">Cargando ítems...</li>
+              ) : itemsFiltrados.length === 0 ? (
+                <li className="px-4 py-10 text-center text-gray-400 text-sm">No se encontraron ítems de checklist</li>
+              ) : (
+                itemsFiltrados.map((it) => (
+                  <li key={it.id} className="flex items-start gap-2 px-4 py-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start gap-2">
+                        <span className="min-w-0 flex-1 text-sm font-bold text-gray-800">{it.nombre}</span>
+                        <span
+                          className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                            it.activo
+                              ? "bg-green-50 text-green-700 border border-green-200"
+                              : "bg-red-50 text-red-700 border border-red-200"
+                          }`}
+                        >
+                          {it.activo ? "Activo" : "Inactivo"}
+                        </span>
+                      </div>
+                      {it.descripcion && <p className="mt-0.5 text-xs text-gray-500 line-clamp-2">{it.descripcion}</p>}
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="px-2 py-0.5 rounded-full font-medium bg-gray-100 text-gray-700">
+                          {ETIQUETA_TIPO[it.tipo] ?? it.tipo}
+                        </span>
+                        {it.columnMapping?.column ? (
+                          <span className="font-semibold text-brand-700">Columna {it.columnMapping.column}</span>
+                        ) : it.activo ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 font-bold text-amber-700">
+                            <TriangleAlert size={11} />
+                            Sin columna
+                          </span>
+                        ) : null}
+                        <span className="text-gray-500">Orden {it.orden}</span>
+                        {it.critico && (
+                          <span className="px-1.5 py-0.5 bg-red-50 text-red-600 border border-red-100 font-bold rounded uppercase tracking-wider">
+                            Condición de Falla
+                          </span>
+                        )}
+                        {!it.obligatorio && (
+                          <span className="px-1.5 py-0.5 bg-amber-50 text-amber-600 border border-amber-100 font-bold rounded uppercase tracking-wider">
+                            Opcional
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    {esAdmin && (
+                      <div className="-mr-2 flex shrink-0 flex-col">
+                        <button
+                          onClick={() => abrirEditarItem(it)}
+                          className="flex h-11 w-11 items-center justify-center rounded-full text-amber-600 active:bg-amber-50"
+                          aria-label={`Editar ${it.nombre}`}
+                        >
+                          <Pencil size={18} />
+                        </button>
+                        <button
+                          onClick={() => void eliminarItem(it.id, it.nombre)}
+                          className="flex h-11 w-11 items-center justify-center rounded-full text-red-600 active:bg-red-50"
+                          aria-label={`Eliminar ${it.nombre}`}
+                        >
+                          <Trash2 size={18} />
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                ))
+              )}
+            </ul>
+
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-gray-50/50">

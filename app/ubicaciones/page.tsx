@@ -296,7 +296,64 @@ export default function UbicacionesPage() {
           )}
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Teléfono: tarjetas (la tabla queda desde 768 px) */}
+        <ul className="md:hidden divide-y divide-gray-100">
+          {cargando ? (
+            <li className="px-4 py-10 text-center text-gray-400">Cargando ubicaciones...</li>
+          ) : ubicacionesPagina.length === 0 ? (
+            <li className="px-4 py-10 text-center text-gray-400">No se encontraron ubicaciones</li>
+          ) : (
+            ubicacionesPagina.map((ub) => (
+              <li key={ub.id} className="flex items-stretch">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSeleccionada(ub);
+                    setMostrarDetalle(true);
+                  }}
+                  className="min-w-0 flex-1 px-4 py-3 text-left active:bg-brand-50/40"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-gray-400">#{ub.id}</span>
+                    <span className="min-w-0 truncate text-sm font-semibold text-gray-900">{ub.nombre}</span>
+                    <span
+                      className={`ml-auto shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                        ub.activo
+                          ? "bg-green-50 text-green-700 border border-green-200"
+                          : "bg-red-50 text-red-700 border border-red-200"
+                      }`}
+                    >
+                      {ub.activo ? "Activo" : "Inactivo"}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-gray-500 line-clamp-2">{mostrarTexto(ub.descripcion, "Sin descripción")}</p>
+                </button>
+                {puedeGestionar && (
+                  <div className="flex shrink-0 items-center pr-2">
+                    <button
+                      onClick={() => abrirEditar(ub)}
+                      className="flex h-11 w-11 items-center justify-center rounded-full text-amber-600 active:bg-amber-50"
+                      aria-label={`Editar ${ub.nombre}`}
+                    >
+                      <Pencil size={18} />
+                    </button>
+                    {role === "admin" && (
+                      <button
+                        onClick={() => void eliminarUbicacion(ub.id, ub.nombre)}
+                        className="flex h-11 w-11 items-center justify-center rounded-full text-red-600 active:bg-red-50"
+                        aria-label={`Eliminar ${ub.nombre}`}
+                      >
+                        <Trash2 size={18} />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </li>
+            ))
+          )}
+        </ul>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-gray-50/50">

@@ -29,6 +29,7 @@ import {
 import { useAuthStore } from "@/store/authStore";
 import MapeoModal from "@/app/components/mantenimiento/mapeoModal";
 
+import TablaDesplazable from "@/app/components/TablaDesplazable";
 type ModelOption = {
   id: number;
   nombre: string;
@@ -1624,7 +1625,7 @@ export default function MantenimientoPage() {
                   <p className="text-xs text-slate-400 mt-0.5">{esAdmin ? "Use el formulario a la izquierda para cargar los repuestos oficiales." : "No hay repuestos registrados en el catálogo."}</p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
+                <TablaDesplazable>
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-slate-200 text-slate-400 font-bold uppercase tracking-wider text-xs">
@@ -1683,7 +1684,7 @@ export default function MantenimientoPage() {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </TablaDesplazable>
               )}
             </div>
           </div>
