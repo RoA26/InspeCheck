@@ -50,3 +50,6 @@ docker-compose.override.yml
 
 # archivos subidos (planos de despiece, fotos)
 /uploads
+
+# copias locales de la base (pg_dump) y Excel de verificación
+/backups
