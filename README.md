@@ -183,6 +183,12 @@ Copia `.env.example` como `.env` y cambia todos los valores. Lo mínimo:
 
 Las contraseñas se guardan con hash (bcrypt). Las que vengan en texto plano de una base anterior se convierten solas la próxima vez que ese usuario inicia sesión.
 
+**El `.env` no entra en la imagen** (está en `.dockerignore`). Docker Compose lo lee del directorio del `docker-compose.yml` y pasa las variables a cada servicio con `env_file`:
+- En el VPS vive en `~/inspecheck/.env`.
+- Sin él, la app no conecta con la base y rechaza todas las sesiones (401).
+- En el VPS, `DATABASE_URL` debe apuntar al servicio (`@postgres:5432`), no a `localhost`.
+- Si `JWT_SECRET` cambia, las contraseñas siguen valiendo; solo hay que volver a iniciar sesión.
+
 > **`PG_HOST` es el único valor que cambia entre entornos:**
 >
 > - `npm run dev` en tu PC (Postgres corriendo en Docker aparte, expuesto en `5432:5432`) → `PG_HOST=localhost`
@@ -195,13 +201,16 @@ node_modules
 .next
 .git
 npm-debug.log
-.env.local
-.env.development
-.env.test
+.env
+.env.*
 README.md
 .github
 uploads
+backups
+referencias
 ```
+
+`.env` y `.env.*` quedan fuera para que ningún secreto termine en la imagen publicada en GHCR: las variables llegan en tiempo de ejecución por `env_file`. `backups/` (volcados de la base) y `referencias/` (material de terceros) tampoco deben entrar. Para `prisma generate`, el Dockerfile usa un `DATABASE_URL` de relleno solo en ese paso del build.
 
 ---
 
@@ -378,7 +387,7 @@ La migración `20261221170000_ordenes_compra` solo agrega tablas (`CatalogoCodig
 
 En este despliegue, la base del VPS se reemplaza por la base local completa (`pg_dump` / `pg_restore`) y se copia la carpeta `uploads/` (planos, imágenes heredadas y fotos de fallas).
 
-> **La restauración reemplaza todo lo que hay en el VPS**, incluidos los usuarios y sus contraseñas: quedan los de la base local. Antes del volcado, quita de la base local los datos de prueba que no deban viajar.
+> **La restauración reemplaza todo lo que hay en el VPS**, incluidos los usuarios y sus contraseñas: quedan los de la base local. La base local viaja completa, con sus datos de prueba.
 
 **1. En tu PC** (los comandos funcionan en fish y en bash). `postgres-db-SIGIC` es el contenedor de Postgres local; cámbialo si el tuyo tiene otro nombre.
 
@@ -389,10 +398,15 @@ tar czf uploads-local.tgz uploads
 scp inspecheck-local.backup uploads-local.tgz root@IP_DEL_VPS:~/inspecheck/
 ```
 
-**2. En el VPS, respaldar lo que hay** antes de tocar nada:
+**2. En el VPS, revisar el `.env` y respaldar lo que hay** antes de tocar nada. La imagen ya no trae `.env`, así que todas las variables salen de `~/inspecheck/.env`. El primer comando lista solo los nombres, sin los valores; deben aparecer `PG_USER`, `PG_PASSWORD`, `PG_DATABASE`, `DATABASE_URL` y `JWT_SECRET`. El segundo debe responder `1`:
 
 ```bash
 cd ~/inspecheck
+grep -o '^[A-Z_]*=' .env
+grep -c '^DATABASE_URL=.*@postgres:5432/' .env
+```
+
+```bash
 docker exec inspecheck-db pg_dump -U inspecheck -Fc -d inspecheck -f /tmp/vps-antes.backup
 docker cp inspecheck-db:/tmp/vps-antes.backup ./vps-antes-$(date +%F).backup
 docker run --rm -v inspecheck_uploads_data:/u -v "$PWD":/b alpine tar czf /b/uploads-vps-antes-$(date +%F).tgz -C /u .
