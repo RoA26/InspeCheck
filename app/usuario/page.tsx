@@ -143,12 +143,12 @@ export default function UsuarioConfigPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto px-4 text-gray-900">
+    <div className="w-full space-y-6 max-w-7xl mx-auto sm:px-4 text-gray-900">
       
       {/* Encabezado */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
             <User className="text-brand-600" size={32} />
             Configuración de Usuarios
           </h1>
@@ -157,7 +157,7 @@ export default function UsuarioConfigPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 [&>*]:whitespace-nowrap">
           <button
             onClick={() => router.push("/usuario/database")}
             className="flex items-center gap-1.5 px-4 py-2 border border-amber-200 bg-amber-50 hover:bg-amber-100/50 text-amber-800 rounded-xl text-sm font-semibold shadow-sm transition-all"

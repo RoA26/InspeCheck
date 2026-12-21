@@ -109,3 +109,14 @@ body {
   }
 }
 
+
+/* Barras fijas abajo (guardar cambios): en el teléfono van sobre los accesos
+   rápidos (56 px más su borde y el área segura); desde 768 px, al borde. */
+.sobre-barra-inferior {
+  bottom: calc(57px + env(safe-area-inset-bottom));
+}
+@media (min-width: 768px) {
+  .sobre-barra-inferior {
+    bottom: 0;
+  }
+}

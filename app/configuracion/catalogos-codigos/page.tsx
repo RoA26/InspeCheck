@@ -175,7 +175,7 @@ export default function CatalogosCodigosPage() {
     <div className="space-y-6 pb-16">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Códigos de piezas</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">Códigos de piezas</h1>
           <div className="flex items-center text-sm text-gray-500 flex-wrap">
             <span>Configuración</span>
             <span className="mx-2 text-gray-300">/</span>

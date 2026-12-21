@@ -204,7 +204,7 @@ export default function UbicacionesPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-3xl font-bold text-gray-900 tracking-tight">
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
           Ubicaciones
         </h1>
         <div className="flex items-center text-sm text-gray-500">

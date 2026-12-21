@@ -87,7 +87,7 @@ export default function DatabaseConfigPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto px-4 text-gray-900">
+    <div className="w-full space-y-6 max-w-4xl mx-auto sm:px-4 text-gray-900">
       
       {/* Botón de Atrás y Encabezado */}
       <div className="space-y-2">
@@ -101,7 +101,7 @@ export default function DatabaseConfigPage() {
 
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
               <Database className="text-amber-600" size={32} />
               Copia de Seguridad y Restauración
             </h1>

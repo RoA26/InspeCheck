@@ -354,7 +354,7 @@ export default function EquiposPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-3xl font-bold text-gray-900 tracking-tight">
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
           Equipos
         </h1>
         <div className="flex items-center text-sm text-gray-500">
@@ -372,9 +372,9 @@ export default function EquiposPage() {
 
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
         <div className="p-4 md:p-6 flex flex-col gap-4 bg-white border-b border-gray-50">
-          <div className="flex flex-col md:flex-row gap-4 justify-between items-center">
-            <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
-            <div className="relative w-full md:w-96">
+          <div className="flex flex-col 2xl:flex-row gap-3 2xl:gap-4 justify-between 2xl:items-center">
+            <div className="flex flex-col sm:flex-row gap-3 w-full 2xl:w-auto 2xl:flex-1 2xl:min-w-0">
+            <div className="relative w-full sm:flex-1 sm:max-w-xl">
               <Search
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
                 size={18}
@@ -408,7 +408,8 @@ export default function EquiposPage() {
             </div>
             </div>
 
-            <div className="flex items-center gap-3 w-full md:w-auto">
+            {/* Botones: pasan a otra línea si no caben */}
+            <div className="flex flex-wrap 2xl:flex-nowrap items-center gap-2 sm:gap-3 w-full 2xl:w-auto [&>*]:whitespace-nowrap">
               <button
                 onClick={() => setMostrarFiltros((value) => !value)}
                 className={`flex items-center gap-2 px-4 py-2.5 border rounded-xl transition-colors shadow-sm font-medium ${

@@ -237,12 +237,12 @@ export default function ReportesPage() {
 
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto px-4 text-gray-900">
+    <div className="w-full space-y-6 max-w-7xl mx-auto sm:px-4 text-gray-900">
       
       {/* Encabezado */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
             <FileText className="text-brand-600" size={32} />
             Historial de Inspecciones
           </h1>
@@ -267,7 +267,7 @@ export default function ReportesPage() {
       )}
 
       {/* Panel de Filtros */}
-      <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
+      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
         <div>
           <label className="block text-sm font-bold text-gray-400 uppercase mb-1.5">Tipo de equipo</label>
           <select

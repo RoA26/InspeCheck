@@ -135,7 +135,7 @@ function NuevaOrden() {
           <ArrowLeft size={15} />
           Órdenes de compra
         </Link>
-        <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Nueva orden de compra</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">Nueva orden de compra</h1>
       </div>
 
       {cargando ? (

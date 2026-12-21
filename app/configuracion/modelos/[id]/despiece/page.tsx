@@ -321,7 +321,7 @@ export default function EditorDespiecePage({ params }: { params: Promise<{ id: s
     <div className="space-y-4 pb-24">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Despiece</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">Despiece</h1>
           <div className="flex items-center text-sm text-gray-500 flex-wrap">
             <span>Configuración</span>
             <span className="mx-2 text-gray-300">/</span>
@@ -721,7 +721,7 @@ export default function EditorDespiecePage({ params }: { params: Promise<{ id: s
 
       {/* Barra de guardado */}
       {planoBase && (sucio || aviso) && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-graphite-800 bg-graphite-950/95 backdrop-blur px-4 py-3">
+        <div className="fixed inset-x-0 sobre-barra-inferior z-40 border-t border-graphite-800 bg-graphite-950/95 backdrop-blur px-4 py-3">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
             <p className="text-sm text-gray-300">
               {sucio ? `Cambios sin guardar en «${planoBase.nombre}»` : aviso}

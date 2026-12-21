@@ -72,7 +72,7 @@ export default function OrdenesCompraPage() {
     <div className="space-y-6 pb-16">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Órdenes de compra</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">Órdenes de compra</h1>
           <p className="text-sm text-gray-500">Piezas y cantidades a pedir, con el código del cliente y el SKU Poliway. Sin precios.</p>
         </div>
         {puedeCrear && (
