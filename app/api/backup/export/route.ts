@@ -67,9 +67,9 @@ export async function GET() {
         "Content-Disposition": `attachment; filename="backup_${new Date().toISOString().split("T")[0]}.json"`,
       },
     });
-  } catch (error: any) {
+  } catch (error) {
     return NextResponse.json(
-      { message: "Error al generar el backup: " + error.message },
+      { message: "Error al generar el backup: " + (error instanceof Error ? error.message : String(error)) },
       { status: 500 }
     );
   }
