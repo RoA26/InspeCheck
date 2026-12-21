@@ -11,3 +11,7 @@ npm-debug.log
 README.md
 .github
 uploads
+
+# Copias locales de la base y material de terceros: nunca dentro de la imagen
+backups
+referencias
