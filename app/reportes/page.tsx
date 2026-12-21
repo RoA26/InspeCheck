@@ -19,6 +19,7 @@ import {
 import Impresion from "@/app/components/reportes/Impresion";
 import { esFalla } from "@/lib/respuestas";
 import PiezasFallaReporte, { type PiezaFallaReporte } from "@/app/components/despiece/PiezasFallaReporte";
+import { DetalleCancelacion, EstadoJornada, MarcaIncompleta } from "@/app/components/jornada/EstadoJornada";
 
 type Ubicacion = {
   id: number;
@@ -40,6 +41,8 @@ type Jornada = {
   horaFin: string | null;
   estado: string;
   observacionGeneral: string | null;
+  motivoCancelacion?: string | null;
+  canceladaPor?: { user: string } | null;
   usuario: {
     user: string;
   };
@@ -65,6 +68,8 @@ type InspeccionDetail = {
   id: number;
   equipoId: number;
   observacion: string | null;
+  // false: borrador del autoguardado (jornada pausada o cancelada a medias)
+  completa: boolean;
   equipo: {
     codigo: string;
     serie: string | null;
@@ -377,18 +382,11 @@ export default function ReportesPage() {
                       </div>
                     </td>
                     <td className="px-6 py-4">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                          j.estado === "finalizado"
-                            ? "bg-green-50 border-green-200 text-green-700"
-                            : "bg-amber-50 border-amber-200 text-amber-700"
-                        }`}
-                      >
-                        {j.estado === "finalizado" ? "Finalizada" : "En Progreso"}
-                      </span>
+                      <EstadoJornada estado={j.estado} />
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-500 max-w-xs truncate">
-                      {j.observacionGeneral || "Sin comentarios"}
+                      {j.observacionGeneral ||
+                        (j.estado === "cancelada" && j.motivoCancelacion ? `Motivo: ${j.motivoCancelacion}` : "Sin comentarios")}
                     </td>
                     <td className="px-6 py-4 text-right">
                       <button
@@ -427,7 +425,8 @@ export default function ReportesPage() {
                 </h3>
               </div>
               <div className="flex items-center gap-3">
-                <Impresion jornada={jornadaSeleccionada} detalles={detallesInspecciones} />
+                {/* Como el Excel: solo las inspecciones completas */}
+                <Impresion jornada={jornadaSeleccionada} detalles={detallesInspecciones.filter((d) => d.completa)} />
                 <button
                   onClick={() => setJornadaSeleccionada(null)}
                   className="p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 rounded-full transition-all"
@@ -483,6 +482,7 @@ export default function ReportesPage() {
                     </p>
                   </div>
                 )}
+                <DetalleCancelacion jornada={jornadaSeleccionada} />
               </div>
 
               {/* Listado de Equipos e Inspecciones */}
@@ -517,6 +517,7 @@ export default function ReportesPage() {
                             </span>
                             <span className="font-extrabold text-base text-gray-900">{insp.equipo.codigo}</span>
                             <span className="ml-2 text-xs font-medium text-gray-500">{insp.equipo.tipoEquipo?.nombre}</span>
+                            {!insp.completa && <span className="ml-2"><MarcaIncompleta /></span>}
                           </div>
                           {insp.equipo.serie && (
                             <span className="text-xs font-semibold text-gray-500">

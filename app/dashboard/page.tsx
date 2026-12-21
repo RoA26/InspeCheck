@@ -17,6 +17,7 @@ import {
   Laptop
 } from "lucide-react";
 import { BRAND } from "@/lib/brand";
+import { EstadoJornada } from "@/app/components/jornada/EstadoJornada";
 
 type KPI = {
   totalEquipos: number;
@@ -517,13 +518,7 @@ export default function DashboardPage() {
                   {/* Fila Info */}
                   <div className="flex justify-between items-center text-xs">
                     <span className="font-extrabold text-slate-800 truncate max-w-[170px]">{j.ubicacion}</span>
-                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-sm ${
-                      j.estado === "completada" 
-                        ? "bg-emerald-50 text-emerald-700 border border-emerald-100" 
-                        : "bg-amber-50 text-amber-700 border border-amber-100"
-                    }`}>
-                      {j.estado.toUpperCase()}
-                    </span>
+                    <EstadoJornada estado={j.estado} className="!text-[10px] !px-1.5" />
                   </div>
 
                   {/* Operador y Equipos */}
