@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { BookMarked, Check, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { BookMarked, Check, Download, FileUp, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { Botones, Dialogo, DialogoConfirmar } from "@/app/components/jornada/Dialogos";
 import { CodigoCliente, EtiquetaEstado } from "@/app/components/codigos/Codigo";
+import { ImportarCodigos } from "@/app/components/codigos/ImportarCodigos";
 import {
   ESTADOS_CODIGO, ETIQUETA_ESTADO, ETIQUETA_TIPO, TIPOS_CATALOGO, normalizar,
   type EstadoCodigo, type TipoCatalogo,
@@ -75,6 +76,8 @@ export default function CatalogosCodigosPage() {
   const [filtroModelo, setFiltroModelo] = useState("");
   const [editando, setEditando] = useState<FormCodigo | null>(null);
   const [quitar, setQuitar] = useState<CodigoFila | null>(null);
+  const [importar, setImportar] = useState(false);
+  const [aviso, setAviso] = useState("");
 
   useEffect(() => {
     let vigente = true;
@@ -198,6 +201,15 @@ export default function CatalogosCodigosPage() {
         </button>
       </div>
 
+      {aviso && (
+        <div className="flex items-start justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2.5 text-sm text-brand-800">
+          <span>{aviso}</span>
+          <button onClick={() => setAviso("")} aria-label="Cerrar aviso" className="text-brand-700 hover:text-brand-900">
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
       {error && (
         <div className="flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
           <span>{error}</span>
@@ -285,6 +297,28 @@ export default function CatalogosCodigosPage() {
                 <div className="min-w-0">
                   <h2 className="text-lg font-bold text-gray-900">{elegido.nombre}</h2>
                   {elegido.descripcion && <p className="text-sm text-gray-500">{elegido.descripcion}</p>}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={() => {
+                      window.location.href = "/api/catalogos-codigos/plantilla";
+                    }}
+                    className="flex items-center gap-1.5 rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                    title="Excel vacío con los encabezados, para cargar códigos de otro cliente"
+                  >
+                    <Download size={15} />
+                    Plantilla
+                  </button>
+                  <button
+                    onClick={() => {
+                      setAviso("");
+                      setImportar(true);
+                    }}
+                    className="flex items-center gap-1.5 rounded-xl bg-graphite-900 px-3 py-2 text-sm font-semibold text-white hover:bg-graphite-800"
+                  >
+                    <FileUp size={15} />
+                    Importar códigos
+                  </button>
                 </div>
               </div>
 
@@ -508,6 +542,20 @@ export default function CatalogosCodigosPage() {
             <Botones confirmar="Guardar" onConfirmar={() => void guardarCatalogo()} onCerrar={() => setForm(null)} ocupado={guardando} />
           </form>
         </Dialogo>
+      )}
+
+      {importar && elegido && (
+        <ImportarCodigos
+          catalogos={catalogos}
+          catalogoInicial={elegido.id}
+          onCerrar={() => setImportar(false)}
+          onGuardado={(mensaje, catalogoId) => {
+            setImportar(false);
+            setAviso(mensaje);
+            setElegidoId(catalogoId);
+            recargar();
+          }}
+        />
       )}
 
       {borrar && (
