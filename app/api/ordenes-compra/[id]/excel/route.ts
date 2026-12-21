@@ -11,5 +11,5 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!id) return Response.json({ message: "Orden no válida" }, { status: 400 });
   const orden = await cargarOrden(id);
   if (!orden) return Response.json({ message: "La orden no existe" }, { status: 404 });
-  return respuestaExcel(libroOrdenCompra(orden), `${orden.numero}.xlsx`);
+  return respuestaExcel(await libroOrdenCompra(orden), `${orden.numero}.xlsx`);
 }

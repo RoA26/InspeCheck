@@ -488,6 +488,44 @@ Todas las pantallas funcionan desde 390 px de ancho. No hay cambios en la base d
 
 ---
 
+## Fichas PDF y logos (fase 8)
+
+### Despliegue
+
+Una migración nueva (`20261221230000_logos`) solo crea la tabla `Logo`. Se aplica igual que las anteriores (`prisma migrate deploy`), con su respaldo previo. Los logos se guardan en `uploads/logos`, dentro del volumen de uploads, y entran en el respaldo JSON. No hay paquetes nuevos en el sistema: las fichas usan la fuente DejaVu que la imagen ya trae (`font-dejavu`).
+
+### Logos
+
+- **Configuración › Logo de la empresa** (solo admin): hasta 3 logos, PNG o SVG de hasta 2 MB. Se arrastran a la zona punteada o se eligen con un clic; cada uno tiene **Cambiar logo**, **Quitar logo**, nombre y orden.
+- En todos los documentos van en una franja arriba: **el último a la derecha y los demás a la izquierda**, en orden (por ejemplo empresa, proveedor y cliente). La vista previa «Así se ve en un documento» lo muestra.
+- Al subir un SVG se guarda también una copia PNG; Excel y PDF usan esa copia.
+- Sin logos, los documentos quedan como antes.
+
+### Fichas PDF (pdfkit)
+
+| Ficha | Dónde | Ruta |
+|---|---|---|
+| De modelo | **Ficha PDF** en cada modelo de Tipos de equipo | `GET /api/modelos/[id]/ficha` |
+| De equipo | **Imprimir ficha (PDF)** en el detalle del equipo; tarjeta **Fichas de equipos** en el inicio móvil | `GET /api/equipos/[id]/ficha` |
+
+- **Modelo**: logos, datos del modelo y una tabla con todas sus piezas: número, cantidad, SKU Poliway y el código de cada catálogo de cliente, con «Dudoso» y «Revisar» marcados. Al final, cada plano a página completa (horizontal si es ancho) con los marcadores numerados.
+- **Equipo**: lo mismo, más los datos del equipo, la fecha de la última inspección, las últimas 10 inspecciones con fallas y los últimos 10 mantenimientos. Las piezas en falla salen en rojo en la tabla y en el plano: son las marcadas en la última inspección que no tuvieron un mantenimiento después.
+- **Cantidad**: el modelo no guarda cantidades, así que es el número de veces que la pieza aparece marcada en los planos (1 si no está marcada).
+- Las ven los tres roles y se abren en el navegador.
+- Se generan de a una por vez; en el VPS cada ficha tarda menos de un segundo.
+
+### Pie de todos los documentos
+
+- **Fichas**: «Generado con InspeCheck» con el logo de la app, y «Página X de Y · fecha» (hora de Colombia).
+- **Excel de jornada y de órdenes**: el logo de la app con «Generado con InspeCheck · fecha» al final de cada hoja, y «Página X de Y · fecha» en el pie de impresión (sale también en el PDF de la jornada). Con logos, el formato del checklist baja una fila.
+- **Vista para imprimir de la orden**: el pie va en el margen de cada página (Chrome y Edge).
+
+### LibreOffice en cola
+
+El PDF de la jornada se sigue convirtiendo con LibreOffice, pero de a una conversión por vez (`lib/libreoffice.ts`). Cada conversión usa un perfil temporal propio y tiene un límite de 2 minutos. Si hay más de 6 esperando, se pide reintentar en un momento.
+
+---
+
 ## Setup de un VPS nuevo (desde cero)
 
 ### 1. Verificar recursos

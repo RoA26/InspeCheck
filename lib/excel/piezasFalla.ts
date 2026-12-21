@@ -2,6 +2,7 @@ import type ExcelJS from "exceljs";
 import sharp from "sharp";
 import prisma from "@/lib/prisma";
 import { leerArchivo } from "@/lib/almacenamiento";
+import { filaLogos, pieDocumento, type ImagenesExcel } from "@/lib/excel/logos";
 
 // Tamaño máximo del plano dentro de la hoja (px)
 const PLANO_MAX_ANCHO = 560;
@@ -98,6 +99,7 @@ export async function agregarHojaPiezasFalla(
   workbook: ExcelJS.Workbook,
   inspecciones: Inspeccion[],
   titulo: string,
+  img: ImagenesExcel,
 ): Promise<void> {
   const conFallas = inspecciones.filter((i) => i.piezasFalla.length > 0);
   if (conFallas.length === 0) return;
@@ -123,6 +125,7 @@ export async function agregarHojaPiezasFalla(
   ];
 
   let fila = 1;
+  if (filaLogos(hoja, img, fila, 6)) fila++;
   hoja.mergeCells(fila, 1, fila, 6);
   const celdaTitulo = hoja.getCell(fila, 1);
   celdaTitulo.value = titulo;
@@ -219,4 +222,5 @@ export async function agregarHojaPiezasFalla(
 
     fila += 2;
   }
+  pieDocumento(hoja, img, fila);
 }

@@ -5,13 +5,16 @@ import prisma from "@/lib/prisma";
 import { BRAND, tituloChecklistDiario } from "@/lib/brand";
 import { esFalla, VALOR_NA } from "@/lib/respuestas";
 import { agregarHojaPiezasFalla } from "@/lib/excel/piezasFalla";
+import { filaLogos, imagenesExcel, pieDocumento, type ImagenesExcel } from "@/lib/excel/logos";
 import { COLOR, anchos, bordeFino, fechaCorta, filaEncabezados, filaTitulo, relleno } from "@/lib/excel/estilos";
 
 /**
  * Libro Excel de una jornada: el checklist diario sobre la plantilla
  * templates/formato_inspeccion.xlsx (17 equipos por hoja), la hoja «Sin columna»
  * si hay respuestas de ítems sin columna en el formato, y la hoja de piezas en
- * falla. Lo usan la descarga en Excel y la conversión a PDF.
+ * falla. Lo usan la descarga en Excel y la conversión a PDF. Si hay logos
+ * configurados, cada hoja empieza con una fila para ellos (el formato baja una
+ * fila) y todas terminan con el pie «Generado con InspeCheck».
  */
 
 /** Error con el estado HTTP y el mensaje que debe ver el usuario. */
@@ -26,6 +29,9 @@ export class ErrorExcel extends Error {
 
 const EQUIPOS_POR_HOJA = 17;
 const FILA_PRIMER_EQUIPO = 7;
+// Última fila del formato y sus columnas (A–AJ)
+const ULTIMA_FILA_FORMATO = 23;
+const COLUMNAS_FORMATO = 36;
 
 const VERDE = "DCFCE7";
 const ROJO = "FEE2E2";
@@ -117,10 +123,13 @@ function agregarHojaSinColumna(
   items: RespuestaJornada["item"][],
   titulo: string,
   regla: (equipoId: number, itemId: number) => ReglaAlerta | undefined,
+  img: ImagenesExcel,
 ) {
   const ws = workbook.addWorksheet("Sin columna");
   ws.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
   const columnas = 2 + items.length;
+  anchos(ws, [14, 16, ...items.map(() => 18)]);
+  filaLogos(ws, img, 1, columnas);
 
   filaTitulo(ws, titulo, columnas, 13);
   const nota = ws.addRow([
@@ -147,7 +156,7 @@ function agregarHojaSinColumna(
       celda.alignment = { horizontal: c <= 2 ? "left" : "center", vertical: "middle" };
     }
   }
-  anchos(ws, [14, 16, ...items.map(() => 18)]);
+  pieDocumento(ws, img, ws.rowCount + 2, 1);
 }
 
 export async function generarExcelJornada(jornadaId: number) {
@@ -164,6 +173,10 @@ export async function generarExcelJornada(jornadaId: number) {
   const base = workbook.getWorksheet("Checklist Diario") || workbook.worksheets[0];
   if (!base) throw new ErrorExcel(500, "Error al leer la hoja 'Checklist Diario' de la plantilla");
 
+  // Con logos, el formato baja una fila para dejarles la primera
+  const img = await imagenesExcel(workbook);
+  const d = img.logos.length > 0 ? 1 : 0;
+
   // Título con los tipos de equipo inspeccionados (la hoja base se copia a cada página)
   base.getCell("A1").value = tituloChecklistDiario(inspecciones.map((i) => i.equipo.tipoEquipo.nombre));
 
@@ -174,20 +187,30 @@ export async function generarExcelJornada(jornadaId: number) {
 
   for (let p = 0; p < paginas; p++) {
     const hoja = workbook.addWorksheet(`Parte ${p + 1}`);
-    copiarHoja(base, hoja);
+    copiarHoja(base, hoja, d);
+    filaLogos(hoja, img, 1, COLUMNAS_FORMATO);
+    const filaPie = ULTIMA_FILA_FORMATO + d + 1;
+    pieDocumento(hoja, img, filaPie);
+    // Margen inferior para que quepa el pie «Página X de Y · fecha»
+    const margenes = hoja.pageSetup.margins ?? { left: 0.24, right: 0.24, top: 0.16, bottom: 0.16, header: 0.3, footer: 0.3 };
+    hoja.pageSetup = {
+      ...hoja.pageSetup,
+      printArea: `A1:AJ${filaPie}`,
+      margins: { ...margenes, bottom: 0.45, footer: 0.18 },
+    };
 
-    // C3 = Planta, K3 = Zona, R3 = Fecha, W3 = Turno, AC3 = Inspector
-    hoja.getCell("C3").value = "Planta";
-    hoja.getCell("K3").value = BRAND.nombre;
-    hoja.getCell("R3").value = fecha;
-    hoja.getCell("W3").value = "DIARIO";
-    hoja.getCell("AC3").value = jornada.usuario.user.toUpperCase();
-    hoja.getCell("A6").value = `UBICACION: ${jornada.ubicacion.nombre.toUpperCase()}`;
+    // C3 = Planta, K3 = Zona, R3 = Fecha, W3 = Turno, AC3 = Inspector (una fila más abajo si hay logos)
+    hoja.getCell(`C${3 + d}`).value = "Planta";
+    hoja.getCell(`K${3 + d}`).value = BRAND.nombre;
+    hoja.getCell(`R${3 + d}`).value = fecha;
+    hoja.getCell(`W${3 + d}`).value = "DIARIO";
+    hoja.getCell(`AC${3 + d}`).value = jornada.usuario.user.toUpperCase();
+    hoja.getCell(`A${6 + d}`).value = `UBICACION: ${jornada.ubicacion.nombre.toUpperCase()}`;
 
     const delaPagina = inspecciones.slice(p * EQUIPOS_POR_HOJA, (p + 1) * EQUIPOS_POR_HOJA);
 
     for (let i = 0; i < EQUIPOS_POR_HOJA; i++) {
-      const fila = hoja.getRow(FILA_PRIMER_EQUIPO + i);
+      const fila = hoja.getRow(FILA_PRIMER_EQUIPO + d + i);
 
       // Limpiar la fila copiada: A (código), O (modelo), V (observación) y las respuestas C–U
       fila.getCell("A").value = "";
@@ -224,6 +247,7 @@ export async function generarExcelJornada(jornadaId: number) {
       sinColumna,
       `RESPUESTAS SIN COLUMNA EN EL FORMATO · JORNADA #${jornada.id} · ${fecha}`,
       regla,
+      img,
     );
   }
 
@@ -232,6 +256,7 @@ export async function generarExcelJornada(jornadaId: number) {
     workbook,
     inspecciones,
     `PIEZAS EN FALLA · JORNADA #${jornada.id} · ${jornada.ubicacion.nombre.toUpperCase()} · ${fecha}`,
+    img,
   );
 
   const ubicacion = jornada.ubicacion.nombre.replace(/[^a-zA-Z0-9]/g, "_").slice(0, 10);
@@ -239,14 +264,17 @@ export async function generarExcelJornada(jornadaId: number) {
   return { workbook, baseFilename };
 }
 
-/** Copia filas (alto, valores, estilos), celdas combinadas y columnas de la hoja base. */
-function copiarHoja(base: ExcelJS.Worksheet, hoja: ExcelJS.Worksheet) {
+/**
+ * Copia filas (alto, valores, estilos), celdas combinadas y columnas de la hoja
+ * base, `desplazar` filas más abajo (para dejar arriba la fila de logos).
+ */
+function copiarHoja(base: ExcelJS.Worksheet, hoja: ExcelJS.Worksheet, desplazar = 0) {
   hoja.views = base.views;
   hoja.properties = base.properties;
-  hoja.pageSetup = base.pageSetup;
+  hoja.pageSetup = JSON.parse(JSON.stringify(base.pageSetup));
 
   base.eachRow({ includeEmpty: true }, (fila, n) => {
-    const nueva = hoja.getRow(n);
+    const nueva = hoja.getRow(n + desplazar);
     if (fila.height !== undefined) nueva.height = fila.height;
     fila.eachCell({ includeEmpty: true }, (celda, col) => {
       const destino = nueva.getCell(col);
@@ -255,7 +283,8 @@ function copiarHoja(base: ExcelJS.Worksheet, hoja: ExcelJS.Worksheet) {
     });
   });
 
-  for (const rango of base.model.merges ?? []) hoja.mergeCells(rango);
+  const bajar = (rango: string) => rango.replace(/(\d+)/g, (n) => String(Number(n) + desplazar));
+  for (const rango of base.model.merges ?? []) hoja.mergeCells(bajar(rango));
 
   base.columns.forEach((col, i) => {
     if (!col) return;

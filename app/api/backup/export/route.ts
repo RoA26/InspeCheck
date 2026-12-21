@@ -3,7 +3,7 @@ import prisma from "@/lib/prisma";
 import { leerArchivo } from "@/lib/almacenamiento";
 
 /**
- * Imágenes de los planos de despiece, en base64 y por ruta, para que el
+ * Imágenes de los planos de despiece (y de los logos), en base64 y por ruta, para que el
  * respaldo se pueda restaurar en otro servidor. Las fotos de las fallas no se
  * incluyen (pesarían demasiado): quedan en la carpeta de uploads del servidor.
  */
@@ -22,6 +22,7 @@ export async function GET() {
   try {
     // Obtener todos los datos de las tablas relevantes para el backup
     const despieces = await prisma.despiece.findMany();
+    const logos = await prisma.logo.findMany();
     const backupData = {
       usuarios: await prisma.usuarios.findMany(),
       ubicaciones: await prisma.ubicaciones.findMany(),
@@ -58,6 +59,14 @@ export async function GET() {
       ordenesCompra: await prisma.ordenCompra.findMany(),
       ordenCompraLineas: await prisma.ordenCompraLinea.findMany(),
       archivosDespiece: await archivosDePlanos(despieces),
+      // Logos de los documentos (fase 8): el original y la copia PNG
+      logos,
+      archivosLogos: await archivosDePlanos(
+        logos.flatMap((l) => [
+          { archivo: l.archivo, mime: l.mime },
+          { archivo: l.archivoPng, mime: "image/png" },
+        ]),
+      ),
     };
 
     return new Response(JSON.stringify(backupData, null, 2), {
