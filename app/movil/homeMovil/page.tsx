@@ -2,7 +2,7 @@
 
 import { useAuthStore } from "@/store/authStore";
 import { useRouter } from "next/navigation";
-import { LogOut, User, ClipboardList, FileText, ChevronRight, Calendar, Wrench, History } from "lucide-react";
+import { LogOut, User, ClipboardList, FileText, FileStack, ChevronRight, Calendar, Wrench, History } from "lucide-react";
 import { useEffect, useState } from "react";
 import JornadasAbiertas from "@/app/components/jornada/JornadasAbiertas";
 import { BotonMenu } from "@/app/components/CajonMenu";
@@ -148,6 +148,23 @@ export default function HomeMovilPage() {
               <div className="space-y-0.5">
                 <h3 className="text-lg font-extrabold text-slate-800 tracking-tight">Registrar Mantenimiento</h3>
                 <p className="text-sm text-slate-400">Intervenciones y salud de equipos</p>
+              </div>
+            </div>
+            <ChevronRight size={20} className="text-slate-400 group-hover:translate-x-0.5 transition-transform" />
+          </button>
+
+          {/* Card: Fichas PDF de los equipos (todos los roles) */}
+          <button
+            onClick={() => router.push("/movil/fichasMovil")}
+            className="w-full text-left bg-white border border-slate-100 hover:bg-slate-50 p-4.5 rounded-xl shadow-xs transition-all flex items-center justify-between group"
+          >
+            <div className="flex items-center gap-3.5">
+              <span className="p-2 bg-brand-50 rounded-lg inline-block border border-brand-100">
+                <FileStack size={20} className="text-brand-600" />
+              </span>
+              <div className="space-y-0.5">
+                <h3 className="text-lg font-extrabold text-slate-800 tracking-tight">Fichas de equipos</h3>
+                <p className="text-sm text-slate-400">Ficha PDF con piezas, fallas y planos</p>
               </div>
             </div>
             <ChevronRight size={20} className="text-slate-400 group-hover:translate-x-0.5 transition-transform" />

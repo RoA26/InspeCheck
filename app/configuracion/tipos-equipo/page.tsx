@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ClipboardCheck, Pencil, Plus, Shapes, Trash2, Workflow } from "lucide-react";
+import { ClipboardCheck, FileText, Pencil, Plus, Shapes, Trash2, Workflow } from "lucide-react";
 import { ICONOS_EQUIPO, IconoTipoEquipo } from "@/lib/iconos-equipo";
 
 import Dialogo, { CuerpoDialogo, PieDialogo } from "@/app/components/Dialogo";
@@ -288,8 +288,8 @@ export default function TiposEquipoPage() {
                     {tipo.modelos.map((modelo) => {
                       const enUso = modelo._count.equipos > 0 || modelo._count.piezas > 0;
                       return (
-                        <li key={modelo.id} className="py-2.5 flex items-center gap-3">
-                          <div className="flex-1 min-w-0">
+                        <li key={modelo.id} className="py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                          <div className="flex-1 min-w-[9rem]">
                             <div className="flex items-center gap-2">
                               <span className="text-sm font-semibold text-gray-800 truncate">
                                 {modelo.nombre}
@@ -309,38 +309,50 @@ export default function TiposEquipoPage() {
                             {modelo._count.piezas > 0 &&
                               ` · ${plural(modelo._count.piezas, "pieza", "piezas")}`}
                           </span>
-                          <Link
-                            href={`/configuracion/modelos/${modelo.id}/despiece`}
-                            className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors shrink-0 ${
-                              modelo._count.despieces > 0
-                                ? "border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100"
-                                : "border-dashed border-gray-300 text-gray-500 hover:border-brand-300 hover:text-brand-700"
-                            }`}
-                            title={
-                              modelo._count.despieces > 0
-                                ? "Editar el plano de despiece y sus piezas"
-                                : "Este modelo aún no tiene plano de despiece"
-                            }
-                          >
-                            <Workflow size={13} />
-                            {modelo._count.despieces > 0 ? "Despiece" : "Agregar despiece"}
-                          </Link>
-                          <button
-                            onClick={() => abrirModelo(tipo.id, modelo)}
-                            className="p-1.5 rounded-full hover:bg-amber-50 text-amber-600 transition-colors"
-                            aria-label={`Editar modelo ${modelo.nombre}`}
-                          >
-                            <Pencil size={15} />
-                          </button>
-                          <button
-                            onClick={() => void eliminar("/api/modelos", modelo.id, modelo.nombre)}
-                            disabled={enUso}
-                            title={enUso ? "Tiene equipos o piezas: desactívalo en su lugar" : "Eliminar"}
-                            className="p-1.5 rounded-full hover:bg-red-50 text-red-600 transition-colors disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed"
-                            aria-label={`Eliminar modelo ${modelo.nombre}`}
-                          >
-                            <Trash2 size={15} />
-                          </button>
+                          <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                            <a
+                              href={`/api/modelos/${modelo.id}/ficha`}
+                              target="_blank"
+                              rel="noopener"
+                              className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border border-gray-200 text-gray-700 hover:bg-gray-50 transition-colors shrink-0"
+                              title="Ficha del modelo en PDF: logos, datos, piezas con sus códigos y planos"
+                            >
+                              <FileText size={13} />
+                              Ficha PDF
+                            </a>
+                            <Link
+                              href={`/configuracion/modelos/${modelo.id}/despiece`}
+                              className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors shrink-0 ${
+                                modelo._count.despieces > 0
+                                  ? "border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100"
+                                  : "border-dashed border-gray-300 text-gray-500 hover:border-brand-300 hover:text-brand-700"
+                              }`}
+                              title={
+                                modelo._count.despieces > 0
+                                  ? "Editar el plano de despiece y sus piezas"
+                                  : "Este modelo aún no tiene plano de despiece"
+                              }
+                            >
+                              <Workflow size={13} />
+                              {modelo._count.despieces > 0 ? "Despiece" : "Agregar despiece"}
+                            </Link>
+                            <button
+                              onClick={() => abrirModelo(tipo.id, modelo)}
+                              className="p-1.5 rounded-full hover:bg-amber-50 text-amber-600 transition-colors"
+                              aria-label={`Editar modelo ${modelo.nombre}`}
+                            >
+                              <Pencil size={15} />
+                            </button>
+                            <button
+                              onClick={() => void eliminar("/api/modelos", modelo.id, modelo.nombre)}
+                              disabled={enUso}
+                              title={enUso ? "Tiene equipos o piezas: desactívalo en su lugar" : "Eliminar"}
+                              className="p-1.5 rounded-full hover:bg-red-50 text-red-600 transition-colors disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed"
+                              aria-label={`Eliminar modelo ${modelo.nombre}`}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
                         </li>
                       );
                     })}

@@ -13,6 +13,7 @@ import {
   Trash2,
   Wrench,
   Shapes,
+  FileText,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import HojaVida from "@/app/components/equipo/hojaVida";
@@ -821,6 +822,15 @@ export default function EquiposPage() {
 
             </CuerpoDialogo>
             <PieDialogo>
+                <a
+                  href={`/api/equipos/${seleccionado.id}/ficha`}
+                  target="_blank"
+                  rel="noopener"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-gray-200 text-gray-700 font-semibold hover:bg-gray-50 transition-colors"
+                >
+                  <FileText size={16} />
+                  Imprimir ficha (PDF)
+                </a>
                 <button
                   onClick={() => {
                     setMostrarHojaVida(true);
