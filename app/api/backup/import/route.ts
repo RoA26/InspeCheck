@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { ESTADO_JORNADA } from "@/lib/jornadas";
 import { normalizarBackup } from "@/lib/backup";
 import { RUTA_PLANO, detectarImagen, escribirArchivo } from "@/lib/almacenamiento";
 import type { Prisma } from "@/app/generated/prisma/client";
+
+const ESTADOS_JORNADA: string[] = Object.values(ESTADO_JORNADA);
 
 // Función para manejar la solicitud POST de importación de backup
 export async function POST(request: Request) {
@@ -116,6 +119,8 @@ export async function POST(request: Request) {
       if (data.jornadasInspeccion && data.jornadasInspeccion.length > 0) {
         const mappedJornadas = data.jornadasInspeccion.map((j: any) => ({
           ...j,
+          // Respaldos anteriores a la pausa: otro estado abierto queda pausado
+          estado: ESTADOS_JORNADA.includes(j.estado) ? j.estado : ESTADO_JORNADA.pausada,
           fecha: new Date(j.fecha),
           horaInicio: j.horaInicio ? new Date(j.horaInicio) : null,
           horaFin: j.horaFin ? new Date(j.horaFin) : null,
@@ -127,6 +132,8 @@ export async function POST(request: Request) {
       if (data.inspecciones && data.inspecciones.length > 0) {
         const mappedInspecciones = data.inspecciones.map((i: any) => ({
           ...i,
+          // Antes del autoguardado toda inspección guardada estaba completa
+          completa: i.completa ?? true,
           horaInicio: i.horaInicio ? new Date(i.horaInicio) : null,
           horaFin: i.horaFin ? new Date(i.horaFin) : null,
           createdAt: i.createdAt ? new Date(i.createdAt) : new Date(),

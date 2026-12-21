@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { INSPECCION_VALIDA } from "@/lib/jornadas";
 import { nivelPorPalabras, peorNivel, piezaResuelveFalla, type NivelSalud } from "@/lib/salud-piezas";
 
 export async function GET(
@@ -37,7 +38,7 @@ export async function GET(
 
     // Obtener la última inspección diaria realizada por los operadores
     const ultimaInspeccion = await prisma.inspecciones.findFirst({
-      where: { equipoId },
+      where: { equipoId, ...INSPECCION_VALIDA },
       orderBy: { createdAt: "desc" },
       include: {
         respuestas: {

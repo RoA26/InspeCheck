@@ -40,7 +40,8 @@ export async function GET(
 
     // 2. Obtener todas las inspecciones de esta jornada con sus respuestas e items
     const inspecciones = await prisma.inspecciones.findMany({
-      where: { jornadaId },
+      // Los borradores del autoguardado no salen en el informe
+      where: { jornadaId, completa: true },
       include: {
         equipo: {
           include: {
@@ -75,7 +76,7 @@ export async function GET(
       return NextResponse.json(
         {
           message:
-            "No hay inspecciones registradas en esta jornada para exportar",
+            "No hay inspecciones completas en esta jornada para exportar",
         },
         { status: 400 },
       );

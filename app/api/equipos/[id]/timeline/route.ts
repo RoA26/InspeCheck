@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { INSPECCION_VALIDA } from "@/lib/jornadas";
 import { NextResponse } from "next/server";
 
 export async function GET(
@@ -15,7 +16,7 @@ export async function GET(
 
     // 1. Obtener todas las inspecciones para este equipo
     const inspections = await prisma.inspecciones.findMany({
-      where: { equipoId },
+      where: { equipoId, ...INSPECCION_VALIDA },
       include: {
         jornada: {
           include: {

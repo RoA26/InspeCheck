@@ -19,8 +19,9 @@ model Usuarios {
   ultimaDesconexion DateTime?
 
   // Relaciones
-  jornadas       JornadasInspeccion[]
-  mantenimientos Mantenimientos[]
+  jornadas           JornadasInspeccion[] @relation("JornadaUsuario")
+  jornadasCanceladas JornadasInspeccion[] @relation("JornadaCanceladaPor")
+  mantenimientos     Mantenimientos[]
 }
 
 // 1. Ubicaciones
@@ -92,6 +93,7 @@ model Equipo {
   modelo           Modelos                @relation(fields: [modeloId, tipoEquipoId], references: [id, tipoEquipoId])
   ubicacion        Ubicaciones            @relation(fields: [ubicacionId], references: [id])
   inspecciones     Inspecciones[]
+  jornadasActuales JornadasInspeccion[]   @relation("JornadaEquipoActual")
   alertasConfig    AlertasConfig[]
   hojaVida         HojaVidaRegistro[]
   mantenimientos   Mantenimientos[]
@@ -143,14 +145,21 @@ model JornadasInspeccion {
   fecha              DateTime  @db.Date
   horaInicio         DateTime?
   horaFin            DateTime?
-  estado             String // ej. "pendiente", "en_progreso", "finalizado"
+  // "en_progreso", "pausada", "finalizado" o "cancelada" (restricción CHECK en la base)
+  estado             String
   observacionGeneral String?
+  // Equipo donde quedó, para retomar la jornada
+  equipoActualId     Int?
+  motivoCancelacion  String?
+  canceladaPorId     Int?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
   // Relaciones
-  usuario      Usuarios       @relation(fields: [usuarioId], references: [id])
+  usuario      Usuarios       @relation("JornadaUsuario", fields: [usuarioId], references: [id])
   ubicacion    Ubicaciones    @relation(fields: [ubicacionId], references: [id])
+  equipoActual Equipo?        @relation("JornadaEquipoActual", fields: [equipoActualId], references: [id], onDelete: SetNull)
+  canceladaPor Usuarios?      @relation("JornadaCanceladaPor", fields: [canceladaPorId], references: [id], onDelete: SetNull)
   inspecciones Inspecciones[]
 }
 
@@ -162,6 +171,8 @@ model Inspecciones {
   horaInicio  DateTime?
   horaFin     DateTime?
   observacion String?
+  // false mientras es un borrador del autoguardado
+  completa    Boolean   @default(false)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
@@ -170,6 +181,8 @@ model Inspecciones {
   equipo      Equipo                 @relation(fields: [equipoId], references: [id])
   respuestas  RespuestasChecklist[]
   piezasFalla InspeccionPiezaFalla[]
+
+  @@unique([jornadaId, equipoId])
 }
 
 // 8. Respuestas del Checklist de la Inspección

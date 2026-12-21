@@ -73,7 +73,7 @@ export async function GET(
       error.message === "JORNADA_NO_ENCONTRADA"
         ? "Jornada no encontrada"
         : error.message === "SIN_INSPECCIONES"
-          ? "No hay inspecciones registradas en esta jornada para exportar"
+          ? "No hay inspecciones completas en esta jornada para exportar"
           : error.code === "ENOENT"
             ? "LibreOffice (soffice) no está instalado o no se encontró en el PATH del servidor"
             : "No se pudo generar el archivo PDF: " + error.message;

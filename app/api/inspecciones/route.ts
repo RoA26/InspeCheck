@@ -1,6 +1,7 @@
 import prisma from "@/lib/prisma";
 import { equipoIdDeQuery } from "@/lib/params";
 import { RUTA_FOTO, borrarArchivo } from "@/lib/almacenamiento";
+import { ESTADOS_ABIERTOS, jornadaCerrada, jornadaDeSesion, sesion } from "@/lib/jornadas";
 
 type PiezaFallaEntrada = { itemId: number; piezaId: number; observacion: string | null; foto: string | null };
 
@@ -107,98 +108,133 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+type RespuestaEntrada = { itemId: number; estado: string; observacion: string | null };
+
+function leerRespuestas(entrada: unknown): RespuestaEntrada[] | string {
+  if (!Array.isArray(entrada)) return "Formato de respuestas inválido";
+  const filas = entrada.map((r: Record<string, unknown>) => ({
+    itemId: Number(r?.itemId),
+    estado: String(r?.estado ?? ""),
+    observacion: r?.observacion ? String(r.observacion) : null,
+  }));
+  if (filas.some((r) => !Number.isInteger(r.itemId))) return "Respuesta sin ítem";
+  if (new Set(filas.map((r) => r.itemId)).size !== filas.length) return "Ítem repetido en las respuestas";
+  return filas;
+}
+
+/**
+ * Guarda la inspección de un equipo en su jornada, creándola o actualizándola
+ * en su lugar: lo usan el autoguardado (borrador) y "Guardar y siguiente".
+ * Queda completa solo si se pide y están respondidos los obligatorios del
+ * checklist de la ubicación; la respuesta dice cómo quedó.
+ */
+async function guardarInspeccion(request: Request, completaPorDefecto: boolean) {
   try {
     const body = await request.json();
-    const { jornadaId, observacion, respuestas } = body;
     // "canonId": nombre anterior, por si llega una pestaña con la versión previa
-    const equipoId = body.equipoId ?? body.canonId;
+    const equipoId = Number(body.equipoId ?? body.canonId);
 
-    if (!jornadaId || !equipoId || !respuestas) {
-      return Response.json(
-        { message: "El ID de jornada, equipo y respuestas son obligatorios" },
-        { status: 400 }
-      );
+    const { jornada, error } = await jornadaDeSesion(Number(body.jornadaId), await sesion());
+    if (error) return error;
+    if (!ESTADOS_ABIERTOS.includes(jornada.estado)) return jornadaCerrada(jornada.estado);
+
+    const equipo = await prisma.equipo.findUnique({ where: { id: equipoId }, select: { ubicacionId: true } });
+    if (!equipo || equipo.ubicacionId !== jornada.ubicacionId) {
+      return Response.json({ message: "El equipo no es de la ubicación de la jornada" }, { status: 400 });
+    }
+
+    const respuestas = leerRespuestas(body.respuestas);
+    if (typeof respuestas === "string") {
+      return Response.json({ message: respuestas }, { status: 400 });
     }
 
     const piezasFalla = await validarPiezasFalla(
       body.piezasFalla,
-      Number(equipoId),
-      new Set<number>(respuestas.map((r: { itemId: unknown }) => Number(r.itemId)))
+      equipoId,
+      new Set<number>(respuestas.map((r) => r.itemId))
     );
     if (typeof piezasFalla === "string") {
       return Response.json({ message: piezasFalla }, { status: 400 });
     }
+
+    // Completa: pedida por el cliente y con los obligatorios respondidos
+    let completa = typeof body.completa === "boolean" ? body.completa : completaPorDefecto;
+    if (completa) {
+      const obligatorios = await prisma.ubicacionChecklist.findMany({
+        where: { ubicacionId: jornada.ubicacionId, item: { obligatorio: true, tipo: { not: "text" } } },
+        select: { itemId: true },
+      });
+      const respondidos = new Set(respuestas.filter((r) => r.estado.trim()).map((r) => r.itemId));
+      completa = obligatorios.every((o) => respondidos.has(o.itemId));
+    }
+
     let fotosAnteriores: string[] = [];
+    const ahora = new Date();
 
     const res = await prisma.$transaction(async (tx) => {
-      // 1. Buscar si ya existe una inspección previa para este equipo en esta jornada
-      const inspeccionExistente = await tx.inspecciones.findFirst({
-        where: {
-          jornadaId: Number(jornadaId),
-          equipoId: Number(equipoId),
+      const inspeccion = await tx.inspecciones.upsert({
+        where: { jornadaId_equipoId: { jornadaId: jornada.id, equipoId } },
+        create: {
+          jornadaId: jornada.id,
+          equipoId,
+          horaInicio: ahora,
+          horaFin: completa ? ahora : null,
+          observacion: body.observacion || null,
+          completa,
+        },
+        update: {
+          horaFin: completa ? ahora : null,
+          observacion: body.observacion || null,
+          completa,
         },
       });
 
-      if (inspeccionExistente) {
-        // Fotos que tenía: las que ya no se usen se borran del disco al final
-        fotosAnteriores = (
-          await tx.inspeccionPiezaFalla.findMany({
-            where: { inspeccionId: inspeccionExistente.id, foto: { not: null } },
-            select: { foto: true },
-          })
-        ).map((f) => f.foto!);
-        // Eliminar respuestas anteriores (las piezas en falla se van en cascada)
-        await tx.respuestasChecklist.deleteMany({
-          where: { inspeccionId: inspeccionExistente.id },
-        });
-        // Eliminar inspección anterior
-        await tx.inspecciones.delete({
-          where: { id: inspeccionExistente.id },
-        });
-      }
+      // Fotos que tenía: las que ya no se usen se borran del disco al final
+      fotosAnteriores = (
+        await tx.inspeccionPiezaFalla.findMany({
+          where: { inspeccionId: inspeccion.id, foto: { not: null } },
+          select: { foto: true },
+        })
+      ).map((f) => f.foto!);
 
-      // 2. Crear nueva inspección
-      const nuevaInspeccion = await tx.inspecciones.create({
-        data: {
-          jornadaId: Number(jornadaId),
-          equipoId: Number(equipoId),
-          horaInicio: new Date(),
-          horaFin: new Date(),
-          observacion: observacion || null,
-        },
-      });
-
-      // 3. Crear respuestas del checklist
+      // Respuestas y piezas en falla se reemplazan por las recibidas
+      await tx.inspeccionPiezaFalla.deleteMany({ where: { inspeccionId: inspeccion.id } });
+      await tx.respuestasChecklist.deleteMany({ where: { inspeccionId: inspeccion.id } });
       if (respuestas.length > 0) {
         await tx.respuestasChecklist.createMany({
-          data: respuestas.map((r: any) => ({
-            inspeccionId: nuevaInspeccion.id,
-            itemId: Number(r.itemId),
-            estado: String(r.estado), // Ej: "bueno", "malo", "si", "no", "texto"
-            observacion: r.observacion || null,
-          })),
+          data: respuestas.map((r) => ({ ...r, inspeccionId: inspeccion.id })),
         });
       }
-
-      // 4. Piezas que fallaron
       if (piezasFalla.length > 0) {
         await tx.inspeccionPiezaFalla.createMany({
-          data: piezasFalla.map((f) => ({ ...f, inspeccionId: nuevaInspeccion.id })),
+          data: piezasFalla.map((f) => ({ ...f, inspeccionId: inspeccion.id })),
         });
       }
 
-      return nuevaInspeccion;
+      // Para retomar la jornada en este equipo
+      await tx.jornadasInspeccion.update({ where: { id: jornada.id }, data: { equipoActualId: equipoId } });
+
+      return inspeccion;
     });
 
     const fotosVigentes = new Set(piezasFalla.map((f) => f.foto).filter(Boolean));
     for (const foto of fotosAnteriores) if (!fotosVigentes.has(foto)) await borrarArchivo(foto);
 
-    return Response.json(res, { status: 201 });
-  } catch (error) {
+    return Response.json({ id: res.id, completa: res.completa, actualizada: res.updatedAt });
+  } catch {
     return Response.json(
       { message: "Error al registrar la inspección del equipo" },
       { status: 500 }
     );
   }
+}
+
+// Guardado al terminar el equipo (completa salvo que falten obligatorios)
+export async function POST(request: Request) {
+  return guardarInspeccion(request, true);
+}
+
+// Autoguardado: borrador, o completa si el cliente lo indica
+export async function PUT(request: Request) {
+  return guardarInspeccion(request, false);
 }

@@ -35,8 +35,9 @@ FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 
-# Cliente de Postgres, necesario para pg_dump / pg_restore (módulo de backups)
-RUN apk add --no-cache postgresql17-client
+# Cliente de Postgres, necesario para pg_dump / pg_restore (módulo de backups),
+# y fuente para los números del plano que se dibujan en el Excel de reportes
+RUN apk add --no-cache postgresql17-client font-dejavu
 
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
@@ -199,6 +200,7 @@ npm-debug.log
 .env.test
 README.md
 .github
+uploads
 ```
 
 ---
@@ -304,6 +306,67 @@ npx prisma db seed
 ```
 
 `prisma migrate deploy` es idempotente: si no hay migraciones pendientes, no hace nada.
+
+---
+
+## Despliegue del despiece (fase 4)
+
+Desde la fase 4, los planos de despiece y las fotos de las piezas en falla viven en disco, en el volumen `uploads_data` (`/app/uploads` dentro del contenedor). La base solo guarda la ruta. Las imágenes que antes estaban en `public/diagramas` salieron del repositorio. La migración `20261221090000_despiece_por_modelo_con_marcadores` las referencia como `legado/destroyerDespiece.png` y `legado/prueba.png`, así que hay que copiarlas al volumen.
+
+### 1. Respaldar la base
+
+Antes de migrar, crea un respaldo con los comandos de [Verificar cliente de Postgres dentro del contenedor](#verificar-cliente-de-postgres-dentro-del-contenedor-access-a-postgres) (`pg_dump -Fc`) y cópialo a tu PC.
+
+### 2. Reconstruir y subir la imagen
+
+La imagen nueva instala `font-dejavu` (sin esa fuente, los números del plano no aparecen en el Excel) y trae `sharp` y `react-zoom-pan-pinch`. No sirve una imagen anterior: hay que reconstruirla.
+
+```powershell
+docker build -t ghcr.io/roa26/inspecheck:latest --target runner .
+docker push ghcr.io/roa26/inspecheck:latest
+```
+
+### 3. Actualizar el VPS y aplicar la migración
+
+```bash
+cd ~/inspecheck
+docker compose pull
+docker compose up -d
+```
+
+Luego aplica la migración con `npx prisma migrate deploy` (ver [Si hubo migraciones nuevas](#si-hubo-migraciones-nuevas)). La migración convierte los datos de `DespieceCoordenadas` en planos y globos, verifica los conteos y aborta sin cambiar nada si alguno no cuadra.
+
+### 4. Copiar `uploads/legado` al volumen
+
+Las imágenes heredadas no están en git (`uploads/` está ignorado). Si no las tienes en tu copia local en `uploads/legado/`, recupéralas del historial:
+
+```powershell
+mkdir uploads/legado
+git show d329753:public/diagramas/destroyerDespiece.png > uploads/legado/destroyerDespiece.png
+git show d329753:public/diagramas/prueba.png > uploads/legado/prueba.png
+```
+
+> En PowerShell 5, `>` corrompe los archivos binarios. Usa Git Bash, o `cmd /c "git show d329753:public/diagramas/prueba.png > uploads\legado\prueba.png"`.
+
+Súbelas al VPS y cópialas dentro del volumen a través del contenedor:
+
+```bash
+# Desde tu PC
+scp -r uploads/legado root@IP_DEL_VPS:~/inspecheck/legado
+
+# En el VPS
+docker exec inspecheck-app mkdir -p /app/uploads/legado
+docker cp ~/inspecheck/legado/. inspecheck-app:/app/uploads/legado/
+docker exec inspecheck-app ls -l /app/uploads/legado
+```
+
+El volumen sobrevive a `docker compose pull` / `up -d`, así que este paso se hace una sola vez. Los planos que se suban después desde el editor quedan directamente en el volumen.
+
+### 5. Verificar
+
+- **Configuración › Tipos de equipo › (modelo) › Despiece:** el plano se ve con sus globos. Si aparece «imagen no encontrada», falta el archivo en el volumen.
+- **Inspección:** los equipos de un modelo con plano muestran el despiece junto al checklist; los demás siguen igual.
+- **Respaldos:** el JSON de **Usuario › Base de datos** incluye las imágenes de los planos, pero no las fotos de las fallas. Para conservar las fotos, respalda también el volumen `uploads_data`.
 
 ---
 

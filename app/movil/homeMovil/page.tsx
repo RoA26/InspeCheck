@@ -4,6 +4,8 @@ import { useAuthStore } from "@/store/authStore";
 import { useRouter } from "next/navigation";
 import { LogOut, User, ClipboardList, FileText, ChevronRight, Calendar, Wrench, History } from "lucide-react";
 import { useEffect, useState } from "react";
+import JornadasAbiertas from "@/app/components/jornada/JornadasAbiertas";
+import type { JornadaAbierta } from "@/app/components/jornada/acciones";
 
 export default function HomeMovilPage() {
   const router = useRouter();
@@ -11,29 +13,14 @@ export default function HomeMovilPage() {
   const role = useAuthStore((state) => state.role);
   const logout = useAuthStore((state) => state.logout);
   const authId = useAuthStore((state) => state.id);
-  const [activeJornada, setActiveJornada] = useState<any>(null);
-  const [cargando, setCargando] = useState(true);
+  // Jornadas propias en progreso o pausadas (el admin ve también las de otros)
+  const [abiertas, setAbiertas] = useState<JornadaAbierta[]>([]);
+  const propias = abiertas.filter((j) => j.usuarioId === authId);
+  const enCurso = propias.find((j) => j.estado === "en_progreso");
+  const puedeInspeccionar = role === "admin" || role === "usuario";
 
   useEffect(() => {
-    if (!authId) {
-      router.push("/login");
-      return;
-    }
-
-    const checkActiveJornada = async () => {
-      try {
-        const res = await fetch(`/api/jornadas?active=true&usuarioId=${authId}`);
-        if (res.ok) {
-          const data = await res.json();
-          setActiveJornada(data || null);
-        }
-      } catch (error) {
-        console.error("Error fetching active jornada:", error);
-      } finally {
-        setCargando(false);
-      }
-    };
-    void checkActiveJornada();
+    if (!authId) router.push("/login");
   }, [authId, router]);
 
   const handleLogout = async () => {
@@ -88,11 +75,13 @@ export default function HomeMovilPage() {
               <span>{new Date().toLocaleDateString("es-ES", { weekday: 'long', day: 'numeric', month: 'short' })}</span>
             </div>
             <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider border ${
-              activeJornada 
-                ? "bg-amber-50 border-amber-200 text-amber-700 animate-pulse" 
-                : "bg-green-50 border-green-200 text-green-700"
+              enCurso
+                ? "bg-amber-50 border-amber-200 text-amber-700"
+                : propias.length > 0
+                  ? "bg-slate-50 border-slate-200 text-slate-600"
+                  : "bg-green-50 border-green-200 text-green-700"
             }`}>
-              {activeJornada ? "Inspección en Curso" : "Disponible"}
+              {enCurso ? "Inspección en curso" : propias.length > 0 ? "Jornada pausada" : "Disponible"}
             </span>
           </div>
 
@@ -101,16 +90,28 @@ export default function HomeMovilPage() {
               ¡Hola, {user || "bienvenido"}!
             </h2>
             <p className="text-base text-slate-500 leading-relaxed">
-              {activeJornada 
-                ? `Tienes una jornada activa en la ubicación: ${activeJornada.ubicacion?.nombre}` 
-                : "No tienes inspecciones activas en este momento."}
+              {propias.length === 1
+                ? `Tienes una jornada por retomar en ${propias[0].ubicacion.nombre}.`
+                : propias.length > 1
+                  ? `Tienes ${propias.length} jornadas por retomar.`
+                  : "No tienes inspecciones activas en este momento."}
             </p>
           </div>
         </div>
 
+        {puedeInspeccionar && (
+          <JornadasAbiertas
+            miId={authId}
+            esAdmin={role === "admin"}
+            onContinuar={(j) => router.push(`/movil/inspeccionMovil?jornada=${j.id}`)}
+            onCargadas={setAbiertas}
+            grande
+          />
+        )}
+
         {/* Acciones principales - Botones compactos y elegantes */}
         <div className="grid grid-cols-1 gap-3">
-          {(role === "admin" || role === "usuario") && (
+          {puedeInspeccionar && (
             <button
               onClick={() => router.push("/movil/inspeccionMovil")}
               className="w-full text-left bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white p-4.5 rounded-xl shadow-xs transition-all flex items-center justify-between group"
@@ -121,10 +122,10 @@ export default function HomeMovilPage() {
                 </span>
                 <div className="space-y-0.5">
                   <h3 className="text-lg font-extrabold tracking-tight">
-                    {activeJornada ? "Continuar Inspección" : "Nueva Inspección"}
+                    Nueva Inspección
                   </h3>
                   <p className="text-sm text-brand-100 max-w-[200px] truncate">
-                    {activeJornada ? activeJornada.ubicacion?.nombre : "Registrar estado de equipos"}
+                    Registrar estado de equipos
                   </p>
                 </div>
               </div>

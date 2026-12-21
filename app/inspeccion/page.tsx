@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import { useRouter } from "next/navigation";
 import {
   MapPin,
   ClipboardList,
@@ -12,6 +13,8 @@ import {
   Check,
   X as XIcon,
   Search,
+  PauseCircle,
+  Ban,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import PanelPlanoInspeccion from "@/app/components/despiece/PanelPlanoInspeccion";
@@ -21,6 +24,17 @@ import { useInspeccionGuiada } from "@/app/components/despiece/useInspeccionGuia
 import { desplazarBajo, desplazarSuave, useMedia } from "@/app/components/despiece/useMedia";
 import type { EstadoPieza } from "@/lib/despiece";
 import { VALOR_NA } from "@/lib/respuestas";
+import { borradorPendiente, descartarJornada, registrarBorrador, resultadoServidor, sincronizar, type Borrador } from "@/lib/borradores";
+import { useAutoguardado, useCambiosEquipo } from "@/app/components/jornada/useAutoguardado";
+import JornadasAbiertas, { IndicadorGuardado } from "@/app/components/jornada/JornadasAbiertas";
+import { DialogoCancelarJornada, DialogoConfirmar } from "@/app/components/jornada/Dialogos";
+import {
+  cancelarJornada,
+  continuarJornada,
+  pausarJornada,
+  type JornadaAbierta,
+  type JornadaInspeccion,
+} from "@/app/components/jornada/acciones";
 
 type ChecklistItem = {
   id: number;
@@ -47,14 +61,7 @@ type Ubicacion = {
   nombre: string;
 };
 
-type Jornada = {
-  id: number;
-  ubicacionId: number;
-  estado: string;
-  ubicacion: {
-    nombre: string;
-  };
-};
+type Jornada = JornadaInspeccion;
 
 type RespuestaForm = {
   itemId: number;
@@ -64,7 +71,8 @@ type RespuestaForm = {
 
 export default function InspeccionPage() {
   const authId = useAuthStore((state) => state.id);
-  const authUser = useAuthStore((state) => state.user);
+  const authRole = useAuthStore((state) => state.role);
+  const router = useRouter();
   const topRef = useRef<HTMLDivElement>(null);
 
   // Funciones auxiliares para determinar los colores de los botones activos
@@ -115,7 +123,16 @@ export default function InspeccionPage() {
   // Buscador de Equipos (PC)
   const [mostrarBuscador, setMostrarBuscador] = useState(false);
   const [terminoBusqueda, setTerminoBusqueda] = useState("");
-  const [inspeccionados, setInspeccionados] = useState<Set<number>>(new Set());
+  // Estado de cada equipo en la jornada: completo o borrador (autoguardado a medias)
+  const [estadoEquipos, setEstadoEquipos] = useState<Record<number, "completa" | "borrador">>({});
+  // Equipo cuyas respuestas ya se cargaron (antes de eso no se autoguarda)
+  const [equipoCargado, setEquipoCargado] = useState<number | null>(null);
+  const autoguardado = useAutoguardado();
+  const [dialogo, setDialogo] = useState<"pausar" | "cancelar" | null>(null);
+  const [accionEnCurso, setAccionEnCurso] = useState(false);
+  const [errorDialogo, setErrorDialogo] = useState("");
+  const [aviso, setAviso] = useState("");
+  const [tengoEnProgreso, setTengoEnProgreso] = useState(false);
 
   // Estados UI
   const [cargando, setCargando] = useState(true);
@@ -145,38 +162,6 @@ export default function InspeccionPage() {
       escritorio ? desplazarSuave(filaRefs.current[itemId]) : desplazarBajo(filaRefs.current[itemId], panelRef.current),
   });
 
-  // Carga inicial
-  useEffect(() => {
-    const inicializar = async () => {
-      setCargando(true);
-      try {
-        const resUbs = await fetch("/api/ubicaciones");
-        const dataUbs = await resUbs.json();
-        const ubsActivas = (dataUbs || []).filter((u: any) => u.activo);
-        setUbicaciones(ubsActivas);
-        if (ubsActivas.length > 0) {
-          setUbicacionSeleccionada(String(ubsActivas[0].id));
-        }
-
-        if (authId) {
-          const resJor = await fetch(`/api/jornadas?active=true&usuarioId=${authId}`);
-          const dataJor = await resJor.json();
-          if (dataJor) {
-            setJornada(dataJor);
-            await cargarJornadaDatos(dataJor.id, dataJor.ubicacionId);
-          }
-        }
-      } catch {
-        setMensajeError("Error al iniciar el módulo de inspección.");
-      } finally {
-        setCargando(false);
-      }
-    };
-
-    if (authId) {
-      void inicializar();
-    }
-  }, [authId]);
 
   // Efecto para autoajustar la altura de todos los textareas dinámicamente y evitar barras de scroll
   useEffect(() => {
@@ -198,7 +183,15 @@ export default function InspeccionPage() {
     }
   }, [equipoActualIdx]);
 
-  const cargarJornadaDatos = async (jornadaId: number, ubId: number) => {
+  const abrirJornada = async (j: Jornada) => {
+    setJornada(j);
+    setAviso("");
+    await cargarJornadaDatos(j);
+  };
+
+  const cargarJornadaDatos = async (j: Jornada) => {
+    const jornadaId = j.id;
+    const ubId = j.ubicacionId;
     setCargando(true);
     setMensajeError("");
     try {
@@ -218,19 +211,19 @@ export default function InspeccionPage() {
 
       const resInspList = await fetch(`/api/inspecciones?jornadaId=${jornadaId}`);
       const dataInspList = await resInspList.json();
-      const answeredSet = new Set<number>((dataInspList || []).map((ins: any) => ins.equipoId));
-      setInspeccionados(answeredSet);
+      const estados: Record<number, "completa" | "borrador"> = {};
+      for (const ins of dataInspList || []) estados[ins.equipoId] = ins.completa ? "completa" : "borrador";
+      setEstadoEquipos(estados);
 
-      let primerIndiceNoRespondido = listadoEquipos.findIndex((c: any) => !answeredSet.has(c.id));
-      if (primerIndiceNoRespondido === -1) {
-        primerIndiceNoRespondido = listadoEquipos.length;
-      }
+      // Retomar donde quedó; si no se sabe, en el primer equipo sin completar
+      const primerIncompleto = listadoEquipos.findIndex((c: Equipo) => estados[c.id] !== "completa");
+      const dondeQuedo = listadoEquipos.findIndex((c: Equipo) => c.id === j.equipoActualId);
 
-      setEquipoActualIdx(primerIndiceNoRespondido);
-
-      if (primerIndiceNoRespondido >= listadoEquipos.length && listadoEquipos.length > 0) {
+      if (primerIncompleto === -1 && listadoEquipos.length > 0) {
+        setEquipoActualIdx(listadoEquipos.length - 1);
         setPaso("cierre");
       } else {
+        setEquipoActualIdx(dondeQuedo !== -1 ? dondeQuedo : Math.max(0, primerIncompleto));
         setPaso("inspeccionando");
       }
     } catch {
@@ -240,6 +233,41 @@ export default function InspeccionPage() {
     }
   };
 
+  // Carga inicial
+  useEffect(() => {
+    const inicializar = async () => {
+      setCargando(true);
+      try {
+        const resUbs = await fetch("/api/ubicaciones");
+        const dataUbs = await resUbs.json();
+        const ubsActivas = (dataUbs || []).filter((u: any) => u.activo);
+        setUbicaciones(ubsActivas);
+        if (ubsActivas.length > 0) {
+          setUbicacionSeleccionada(String(ubsActivas[0].id));
+        }
+
+        // Enlace directo a una jornada (?jornada=ID): se continúa
+        const pedida = Number(new URLSearchParams(window.location.search).get("jornada"));
+        if (pedida) {
+          window.history.replaceState(null, "", window.location.pathname);
+          await abrirJornada(await continuarJornada(pedida));
+        }
+      } catch (err) {
+        if (err instanceof Error && err.message) {
+          setMensajeError(err.message);
+          return;
+        }
+        setMensajeError("Error al iniciar el módulo de inspección.");
+      } finally {
+        setCargando(false);
+      }
+    };
+
+    if (authId) {
+      void inicializar();
+    }
+  }, [authId]);
+
   useEffect(() => {
     const cargarRespuestasEquipo = async () => {
       if (!jornada || !equipos[equipoActualIdx]) return;
@@ -247,10 +275,16 @@ export default function InspeccionPage() {
       setMensajeError("");
       try {
         const equipoId = equipos[equipoActualIdx].id;
-        const res = await fetch(`/api/inspecciones?jornadaId=${jornada.id}&equipoId=${equipoId}`);
-        const data = await res.json();
+        // Lo que quedó en el dispositivo sin confirmar es más reciente que el servidor
+        const local = borradorPendiente(jornada.id, equipoId);
+        let data = local;
+        if (!local) {
+          const res = await fetch(`/api/inspecciones?jornadaId=${jornada.id}&equipoId=${equipoId}`);
+          data = await res.json();
+        }
 
         setFallasGuardadas({ equipoId, lista: data?.piezasFalla ?? [] });
+        setEquipoCargado(equipoId);
         if (data) {
           setObservacionEquipo(data.observacion || "");
           const mapaRespuestas: Record<number, RespuestaForm> = {};
@@ -267,7 +301,7 @@ export default function InspeccionPage() {
           setRespuestas({});
         }
       } catch {
-        setMensajeError("Error al cargar respuestas previas.");
+        setMensajeError("Error al cargar respuestas previas. Revisa la conexión y vuelve a abrir el equipo.");
       } finally {
         setCargando(false);
       }
@@ -279,17 +313,14 @@ export default function InspeccionPage() {
   }, [equipoActualIdx, paso, equipos, jornada]);
 
   const iniciarJornada = async () => {
-    if (!authId || !ubicacionSeleccionada) return;
+    if (!ubicacionSeleccionada) return;
     setCargando(true);
     setMensajeError("");
     try {
       const res = await fetch("/api/jornadas", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          usuarioId: authId,
-          ubicacionId: Number(ubicacionSeleccionada),
-        }),
+        body: JSON.stringify({ ubicacionId: Number(ubicacionSeleccionada) }),
       });
 
       if (!res.ok) {
@@ -297,24 +328,56 @@ export default function InspeccionPage() {
         throw new Error(err.message || "Error al iniciar la jornada");
       }
 
-      const nuevaJornada = await res.json();
-      setJornada(nuevaJornada);
-      await cargarJornadaDatos(nuevaJornada.id, nuevaJornada.ubicacionId);
+      await abrirJornada(await res.json());
     } catch (err) {
       setMensajeError(err instanceof Error ? err.message : "Error al iniciar");
       setCargando(false);
     }
   };
 
+  // Obligatorios (no texto) sin responder del equipo actual
+  const obligatoriosSinResponder = checklist.filter((item) => {
+    const resp = respuestas[item.id];
+    if (item.tipo === "text") return false;
+    if (!item.obligatorio) return false;
+    return !resp || !resp.estado;
+  });
+
+  const borradorActual = (completa: boolean, piezasFalla = guiada.fallasParaGuardar): Borrador | null => {
+    const equipo = equipos[equipoActualIdx];
+    if (!jornada || !equipo) return null;
+    return {
+      jornadaId: jornada.id,
+      equipoId: equipo.id,
+      observacion: observacionEquipo,
+      respuestas: checklist.map((item) => ({
+        itemId: item.id,
+        estado: respuestas[item.id]?.estado || "",
+        observacion: respuestas[item.id]?.observacion || null,
+      })),
+      piezasFalla,
+      completa,
+    };
+  };
+
+  // Autoguardado: cada cambio del técnico en el equipo cargado
+  const equipoEnPantalla = equipos[equipoActualIdx]?.id;
+  useCambiosEquipo(
+    jornada && paso === "inspeccionando" && equipoCargado === equipoEnPantalla ? `${jornada.id}:${equipoEnPantalla}` : null,
+    JSON.stringify([checklist.map((i) => [respuestas[i.id]?.estado ?? "", respuestas[i.id]?.observacion ?? ""]), observacionEquipo, guiada.fallas]),
+    () => {
+      const completa = obligatoriosSinResponder.length === 0 && guiada.piezasPorMarcar === 0;
+      const b = borradorActual(completa);
+      if (!b) return;
+      registrarBorrador(b);
+      setEstadoEquipos((prev) => ({ ...prev, [b.equipoId]: completa ? "completa" : "borrador" }));
+    }
+  );
+
   const guardarInspeccionEquipo = async () => {
     if (!jornada || !equipos[equipoActualIdx]) return;
 
-    const incompletas = checklist.filter((item) => {
-      const resp = respuestas[item.id];
-      if (item.tipo === "text") return false;
-      if (!item.obligatorio) return false;
-      return !resp || !resp.estado;
-    });
+    const incompletas = obligatoriosSinResponder;
 
     if (incompletas.length > 0) {
       alert("Por favor responde todas las preguntas obligatorias antes de continuar.");
@@ -330,37 +393,21 @@ export default function InspeccionPage() {
 
     setGuardando(true);
     setMensajeError("");
+    setAviso("");
 
     try {
       const equipoId = equipos[equipoActualIdx].id;
-      const payload = {
-        jornadaId: jornada.id,
-        equipoId,
-        observacion: observacionEquipo,
-        respuestas: checklist.map((item) => ({
-          itemId: item.id,
-          estado: respuestas[item.id]?.estado || "",
-          observacion: respuestas[item.id]?.observacion || null,
-        })),
-        piezasFalla,
-      };
-
-      const res = await fetch("/api/inspecciones", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || "Error al guardar");
+      registrarBorrador(borradorActual(true, piezasFalla)!);
+      const r = await sincronizar();
+      if (!r.ok && !r.sinConexion) throw new Error(r.mensaje);
+      if (!r.ok) {
+        // Queda en el dispositivo y se envía al volver la señal: se puede seguir
+        setAviso("Sin conexión: este equipo quedó guardado en el dispositivo y se enviará al volver la señal.");
+      } else if (resultadoServidor(jornada.id, equipoId)?.completa === false) {
+        throw new Error("El servidor lo guardó como incompleto: faltan preguntas obligatorias (¿cambió el checklist?).");
       }
 
-      setInspeccionados((prev) => {
-        const next = new Set(prev);
-        next.add(equipoId);
-        return next;
-      });
+      setEstadoEquipos((prev) => ({ ...prev, [equipoId]: "completa" }));
 
       // Con plano: primero el resumen coloreado del equipo
       if (guiada.despiece) {
@@ -396,6 +443,9 @@ export default function InspeccionPage() {
     setMensajeError("");
 
     try {
+      // Todo lo respondido tiene que estar en el servidor antes de cerrar
+      const r = await sincronizar();
+      if (!r.ok) throw new Error(r.mensaje);
       const res = await fetch("/api/jornadas", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -410,6 +460,7 @@ export default function InspeccionPage() {
         throw new Error(err.message || "Error al finalizar");
       }
 
+      descartarJornada(jornada.id);
       setPaso("resumen");
     } catch (err) {
       setMensajeError(err instanceof Error ? err.message : "Error al finalizar");
@@ -418,7 +469,48 @@ export default function InspeccionPage() {
     }
   };
 
+  const pausarYSalir = async () => {
+    if (!jornada) return;
+    setAccionEnCurso(true);
+    setErrorDialogo("");
+    try {
+      await pausarJornada(jornada.id, equipos[equipoActualIdx]?.id ?? null);
+      router.push("/");
+    } catch (err) {
+      setErrorDialogo(err instanceof Error ? err.message : "No se pudo pausar");
+      setAccionEnCurso(false);
+    }
+  };
+
+  const cancelarEstaJornada = async (motivo: string) => {
+    if (!jornada) return;
+    setAccionEnCurso(true);
+    setErrorDialogo("");
+    try {
+      await cancelarJornada(jornada.id, motivo);
+      setDialogo(null);
+      reiniciarFlujo();
+      setAviso(`La jornada #${jornada.id} quedó cancelada.`);
+    } catch (err) {
+      setErrorDialogo(err instanceof Error ? err.message : "No se pudo cancelar");
+    } finally {
+      setAccionEnCurso(false);
+    }
+  };
+
+  const continuarDesdeLista = async (j: JornadaAbierta) => {
+    setMensajeError("");
+    try {
+      await abrirJornada(await continuarJornada(j.id));
+    } catch (err) {
+      setMensajeError(err instanceof Error ? err.message : "No se pudo abrir la jornada");
+    }
+  };
+
   const reiniciarFlujo = () => {
+    setEquipoCargado(null);
+    setEstadoEquipos({});
+    setResumen(null);
     setJornada(null);
     setEquipos([]);
     setChecklist([]);
@@ -465,6 +557,32 @@ export default function InspeccionPage() {
     );
   }
 
+  const abrirDialogo = (d: "pausar" | "cancelar") => {
+    setErrorDialogo("");
+    setDialogo(d);
+  };
+
+  const barraAcciones = (
+    <div className="flex items-center gap-1.5 shrink-0">
+      <button
+        type="button"
+        onClick={() => abrirDialogo("pausar")}
+        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+      >
+        <PauseCircle size={14} />
+        Pausar y salir
+      </button>
+      <button
+        type="button"
+        onClick={() => abrirDialogo("cancelar")}
+        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs font-semibold text-gray-500 hover:text-red-600 hover:border-red-200 hover:bg-red-50"
+      >
+        <Ban size={14} />
+        Cancelar
+      </button>
+    </div>
+  );
+
   return (
     <div
       ref={topRef}
@@ -477,10 +595,22 @@ export default function InspeccionPage() {
           {mensajeError}
         </div>
       )}
+      {aviso && (
+        <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          {aviso}
+        </div>
+      )}
 
       {/*ELECCIONAR UBICACIÓN / INICIO */}
       {paso === "inicio" && (
-        <div className="bg-white rounded-xl border border-gray-100 p-6 shadow-sm space-y-4 text-center max-w-md mx-auto mt-6">
+        <div className="max-w-md mx-auto mt-6 space-y-5">
+        <JornadasAbiertas
+          miId={authId}
+          esAdmin={authRole === "admin"}
+          onContinuar={continuarDesdeLista}
+          onCargadas={(l) => setTengoEnProgreso(l.some((j) => j.usuarioId === authId && j.estado === "en_progreso"))}
+        />
+        <div className="bg-white rounded-xl border border-gray-100 p-6 shadow-sm space-y-4 text-center">
           <div className="w-12 h-12 bg-brand-50 rounded-full flex items-center justify-center mx-auto text-brand-600 border border-brand-100">
             <MapPin size={24} />
           </div>
@@ -512,7 +642,11 @@ export default function InspeccionPage() {
               <Play size={16} />
               <span>Comenzar</span>
             </button>
+            {tengoEnProgreso && (
+              <p className="text-[11px] text-gray-400">Tu jornada en progreso quedará pausada y podrás retomarla.</p>
+            )}
           </div>
+        </div>
         </div>
       )}
 
@@ -522,11 +656,15 @@ export default function InspeccionPage() {
           
           {/* Header de Progreso */}
           <div className="bg-white px-4 py-2.5 rounded-xl border border-gray-100 shadow-sm flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2 text-sm">
+            <div className="flex items-center gap-2 text-sm flex-wrap min-w-0">
               <span className="px-2 py-0.5 bg-brand-50 text-brand-700 font-bold rounded-md border border-brand-100 text-[20px]">
                 Jornada #{jornada?.id}
               </span>
               <span className="font-bold text-gray-800">{jornada?.ubicacion.nombre}</span>
+              {jornada && jornada.usuarioId !== authId && (
+                <span className="text-xs text-gray-500">de {jornada.usuario.user}</span>
+              )}
+              <IndicadorGuardado estado={autoguardado} />
             </div>
 
             <div className="flex items-center gap-3">
@@ -542,6 +680,7 @@ export default function InspeccionPage() {
                   style={{ width: `${((equipoActualIdx + 1) / equipos.length) * 100}%` }}
                 />
               </div>
+              {barraAcciones}
             </div>
           </div>
 
@@ -930,6 +1069,10 @@ export default function InspeccionPage() {
             >
               <span>{guardando ? "Guardando..." : "Finalizar Jornada"}</span>
             </button>
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <IndicadorGuardado estado={autoguardado} />
+              {barraAcciones}
+            </div>
           </div>
         </div>
       )}
@@ -944,7 +1087,7 @@ export default function InspeccionPage() {
           <div className="space-y-1">
             <h3 className="text-xl font-bold">¡Jornada Registrada!</h3>
             <p className="text-xs text-gray-400">
-              El recorrido en **{jornada?.ubicacion.nombre}** se guardó correctamente.
+              El recorrido en <strong className="font-semibold text-graphite-700">{jornada?.ubicacion.nombre}</strong> se guardó correctamente.
             </p>
           </div>
 
@@ -1014,8 +1157,10 @@ export default function InspeccionPage() {
                     c.modelo.nombre.toLowerCase().includes(term)
                   );
                 })
-                .map((c, i) => {
-                  const isInspected = inspeccionados.has(c.id);
+                .map((c) => {
+                  // Índice en la lista completa (la filtrada no coincide)
+                  const i = equipos.indexOf(c);
+                  const isInspected = estadoEquipos[c.id] === "completa";
                   const isActive = i === equipoActualIdx;
                   return (
                     <button
@@ -1043,7 +1188,12 @@ export default function InspeccionPage() {
                             Respondido
                           </span>
                         )}
-                        {!isInspected && (
+                        {estadoEquipos[c.id] === "borrador" && (
+                          <span className="px-2 py-0.5 bg-amber-50 text-amber-700 font-semibold border border-amber-200 rounded-lg text-xs">
+                            A medias
+                          </span>
+                        )}
+                        {!estadoEquipos[c.id] && (
                           <span className="px-2 py-0.5 bg-gray-50 text-gray-400 font-semibold border border-gray-100 rounded-lg text-xs">
                             Pendiente
                           </span>
@@ -1055,6 +1205,43 @@ export default function InspeccionPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {dialogo === "pausar" && jornada && (
+        <DialogoConfirmar
+          titulo="Pausar y salir"
+          mensaje={
+            <>
+              <p>
+                Se guarda lo respondido hasta ahora (respuestas, piezas en falla y fotos) y la jornada queda{" "}
+                <strong>pausada</strong>.
+              </p>
+              <p>
+                Podrás retomarla desde Inspección
+                {equipos[equipoActualIdx] && paso === "inspeccionando" ? <> en el equipo {equipos[equipoActualIdx].codigo}</> : null}.
+              </p>
+            </>
+          }
+          confirmar="Pausar y salir"
+          onConfirmar={() => void pausarYSalir()}
+          onCerrar={() => setDialogo(null)}
+          ocupado={accionEnCurso}
+          error={errorDialogo}
+        />
+      )}
+      {dialogo === "cancelar" && jornada && (
+        <DialogoCancelarJornada
+          descripcion={
+            <>
+              Jornada #{jornada.id} en {jornada.ubicacion.nombre}
+              {jornada.usuarioId !== authId && <> (de {jornada.usuario.user})</>}.
+            </>
+          }
+          onConfirmar={(m) => void cancelarEstaJornada(m)}
+          onCerrar={() => setDialogo(null)}
+          ocupado={accionEnCurso}
+          error={errorDialogo}
+        />
       )}
     </div>
   );

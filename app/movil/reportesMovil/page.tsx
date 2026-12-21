@@ -23,6 +23,7 @@ import {
 import { useAuthStore } from "@/store/authStore";
 import Impresion from "@/app/components/reportes/Impresion";
 import PiezasFallaReporte, { type PiezaFallaReporte } from "@/app/components/despiece/PiezasFallaReporte";
+import { DetalleCancelacion, EstadoJornada, MarcaIncompleta } from "@/app/components/jornada/EstadoJornada";
 import { esFalla } from "@/lib/respuestas";
 
 type Ubicacion = {
@@ -39,6 +40,8 @@ type Jornada = {
   horaFin: string | null;
   estado: string;
   observacionGeneral: string | null;
+  motivoCancelacion?: string | null;
+  canceladaPor?: { user: string } | null;
   usuario: {
     user: string;
   };
@@ -64,6 +67,8 @@ type InspeccionDetail = {
   id: number;
   equipoId: number;
   observacion: string | null;
+  // false: borrador del autoguardado (jornada pausada o cancelada a medias)
+  completa: boolean;
   equipo: {
     codigo: string;
     serie: string | null;
@@ -374,17 +379,7 @@ export default function ReportesMovilPage() {
                         <span className="text-sm font-bold text-brand-600 bg-brand-50 border border-brand-100 px-1.5 py-0.5 rounded uppercase leading-none">
                           Jornada #{j.id}
                         </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-xs font-bold border leading-none ${
-                            j.estado === "finalizado"
-                              ? "bg-green-50 border-green-200 text-green-700"
-                              : "bg-amber-50 border-amber-200 text-amber-700"
-                          }`}
-                        >
-                          {j.estado === "finalizado"
-                            ? "Finalizada"
-                            : "En Progreso"}
-                        </span>
+                        <EstadoJornada estado={j.estado} className="leading-none" />
                       </div>
 
                       <div className="flex items-center gap-1.5 text-base font-extrabold text-slate-800">
@@ -493,12 +488,16 @@ export default function ReportesMovilPage() {
                   </p>
                 </div>
               )}
+              <div className="mt-2">
+                <DetalleCancelacion jornada={jornadaSeleccionada} />
+              </div>
             </div>
             {/* Opciones de Impresión y Descarga */}
             <div className="bg-white rounded-xl p-4 border border-slate-100 shadow-xs flex justify-center no-print">
+              {/* Como el Excel: solo las inspecciones completas */}
               <Impresion
                 jornada={jornadaSeleccionada}
-                detalles={detallesInspecciones}
+                detalles={detallesInspecciones.filter((d) => d.completa)}
               />
             </div>
 
@@ -537,6 +536,7 @@ export default function ReportesMovilPage() {
                         <span className="font-extrabold text-lg text-slate-905">
                           {insp.equipo.codigo}
                         </span>
+                        {!insp.completa && <span className="ml-1.5 align-middle"><MarcaIncompleta /></span>}
                       </div>
                       {insp.equipo.serie && (
                         <span className="text-sm font-semibold text-slate-400">

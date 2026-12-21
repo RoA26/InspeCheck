@@ -150,6 +150,12 @@ export function useInspeccionGuiada({
     });
   };
 
+  // Sin efectos, para el autoguardado: lo que se guardaría y si falta marcar alguna pieza
+  const paraGuardar = useMemo(
+    () => piezasFallaParaGuardar(checklist.map((i) => i.id), clasificacion, itemPiezasChecklist, fallas),
+    [checklist, clasificacion, itemPiezasChecklist, fallas]
+  );
+
   /** Piezas en falla para el guardado; si falta marcar alguna, lleva al ítem y devuelve null. */
   const prepararGuardado = () => {
     const { lista, faltan: sinMarcar } = piezasFallaParaGuardar(
@@ -190,5 +196,7 @@ export function useInspeccionGuiada({
     cambiarFallas,
     prepararGuardado,
     resumenFallas,
+    fallasParaGuardar: paraGuardar.lista,
+    piezasPorMarcar: paraGuardar.faltan.length,
   };
 }
