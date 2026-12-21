@@ -27,6 +27,7 @@ import type { EstadoPieza } from "@/lib/despiece";
 import { VALOR_NA } from "@/lib/respuestas";
 import { borradorPendiente, descartarJornada, registrarBorrador, resultadoServidor, sincronizar, type Borrador } from "@/lib/borradores";
 import { useAutoguardado, useCambiosEquipo } from "@/app/components/jornada/useAutoguardado";
+import { BotonMenu } from "@/app/components/CajonMenu";
 import JornadasAbiertas, { IndicadorGuardado } from "@/app/components/jornada/JornadasAbiertas";
 import { DialogoCancelarJornada, DialogoConfirmar } from "@/app/components/jornada/Dialogos";
 import {
@@ -588,14 +589,20 @@ export default function InspeccionMovilPage() {
               : "Inspección"}
         </span>
 
-        <button
-          onClick={salirAlInicio}
-          className="p-2 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-600"
-          title="Inicio"
-          aria-label="Inicio"
-        >
-          <Home size={18} />
-        </button>
+        {paso === "inicio" ? (
+          // Antes de empezar o retomar una jornada: menú completo de la aplicación.
+          // Con una jornada abierta queda el botón de inicio, que pide pausarla.
+          <BotonMenu className="-mr-2" />
+        ) : (
+          <button
+            onClick={salirAlInicio}
+            className="p-2 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-600"
+            title="Inicio"
+            aria-label="Inicio"
+          >
+            <Home size={18} />
+          </button>
+        )}
       </header>
 
       {/* Contenido Principal */}
