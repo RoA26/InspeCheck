@@ -120,75 +120,45 @@ export async function POST(request: Request) {
           data: data.ubicacionChecklist,
         });
       }
-      if (data.jornadasInspeccion && data.jornadasInspeccion.length > 0) {
-        const mappedJornadas = data.jornadasInspeccion.map((j: any) => ({
-          ...j,
-          // Respaldos anteriores a la pausa: otro estado abierto queda pausado
-          estado: ESTADOS_JORNADA.includes(j.estado) ? j.estado : ESTADO_JORNADA.pausada,
-          fecha: new Date(j.fecha),
-          horaInicio: j.horaInicio ? new Date(j.horaInicio) : null,
-          horaFin: j.horaFin ? new Date(j.horaFin) : null,
-          createdAt: j.createdAt ? new Date(j.createdAt) : new Date(),
-          updatedAt: j.updatedAt ? new Date(j.updatedAt) : new Date(),
-        }));
-        await tx.jornadasInspeccion.createMany({ data: mappedJornadas });
-      }
-      if (data.inspecciones && data.inspecciones.length > 0) {
-        const mappedInspecciones = data.inspecciones.map((i: any) => ({
-          ...i,
-          // Antes del autoguardado toda inspección guardada estaba completa
-          completa: i.completa ?? true,
-          horaInicio: i.horaInicio ? new Date(i.horaInicio) : null,
-          horaFin: i.horaFin ? new Date(i.horaFin) : null,
-          createdAt: i.createdAt ? new Date(i.createdAt) : new Date(),
-          updatedAt: i.updatedAt ? new Date(i.updatedAt) : new Date(),
-        }));
-        await tx.inspecciones.createMany({ data: mappedInspecciones });
-      }
+      // Jornadas: respaldos anteriores a la pausa traen otro estado abierto, que queda pausado
+      const jornadas = conFechas<Prisma.JornadasInspeccionCreateManyInput>(data.jornadasInspeccion, [
+        "fecha",
+        "horaInicio",
+        "horaFin",
+        "createdAt",
+        "updatedAt",
+      ]).map((j) => ({ ...j, estado: ESTADOS_JORNADA.includes(j.estado ?? "") ? j.estado : ESTADO_JORNADA.pausada }));
+      if (jornadas.length > 0) await tx.jornadasInspeccion.createMany({ data: jornadas });
+      // Inspecciones: antes del autoguardado toda inspección guardada estaba completa
+      const inspecciones = conFechas<Prisma.InspeccionesCreateManyInput>(data.inspecciones, [
+        "horaInicio",
+        "horaFin",
+        "createdAt",
+        "updatedAt",
+      ]).map((i) => ({ ...i, completa: i.completa ?? true }));
+      if (inspecciones.length > 0) await tx.inspecciones.createMany({ data: inspecciones });
       if (data.respuestasChecklist && data.respuestasChecklist.length > 0) {
         await tx.respuestasChecklist.createMany({
           data: data.respuestasChecklist,
         });
       }
-      if (data.piezas && data.piezas.length > 0) {
-        const mappedPiezas = data.piezas.map((p: any) => ({
-          ...p,
-          createdAt: p.createdAt ? new Date(p.createdAt) : new Date(),
-          updatedAt: p.updatedAt ? new Date(p.updatedAt) : new Date(),
-        }));
-        await tx.piezas.createMany({ data: mappedPiezas });
-      }
-      if (data.equipoPiezaInstalada && data.equipoPiezaInstalada.length > 0) {
-        const mappedInstaladas = data.equipoPiezaInstalada.map((c: any) => ({
-          ...c,
-          fechaInstalacion: new Date(c.fechaInstalacion),
-          createdAt: c.createdAt ? new Date(c.createdAt) : new Date(),
-        }));
-        await tx.equipoPiezaInstalada.createMany({ data: mappedInstaladas });
-      }
-      if (data.mantenimientos && data.mantenimientos.length > 0) {
-        const mappedMants = data.mantenimientos.map((m: any) => ({
-          ...m,
-          fecha: new Date(m.fecha),
-          createdAt: m.createdAt ? new Date(m.createdAt) : new Date(),
-          updatedAt: m.updatedAt ? new Date(m.updatedAt) : new Date(),
-        }));
-        await tx.mantenimientos.createMany({ data: mappedMants });
-      }
-      if (data.mantenimientoDetalle && data.mantenimientoDetalle.length > 0) {
-        const mappedDetails = data.mantenimientoDetalle.map((d: any) => ({
-          ...d,
-          createdAt: d.createdAt ? new Date(d.createdAt) : new Date(),
-        }));
-        await tx.mantenimientoDetalle.createMany({ data: mappedDetails });
-      }
-      if (data.checklistItemPieza && data.checklistItemPieza.length > 0) {
-        const mappedItemPiezas = data.checklistItemPieza.map((cp: any) => ({
-          ...cp,
-          createdAt: cp.createdAt ? new Date(cp.createdAt) : new Date(),
-        }));
-        await tx.checklistItemPieza.createMany({ data: mappedItemPiezas });
-      }
+      const piezas = conFechas<Prisma.PiezasCreateManyInput>(data.piezas, ["createdAt", "updatedAt"]);
+      if (piezas.length > 0) await tx.piezas.createMany({ data: piezas });
+      const instaladas = conFechas<Prisma.EquipoPiezaInstaladaCreateManyInput>(data.equipoPiezaInstalada, [
+        "fechaInstalacion",
+        "createdAt",
+      ]);
+      if (instaladas.length > 0) await tx.equipoPiezaInstalada.createMany({ data: instaladas });
+      const mantenimientos = conFechas<Prisma.MantenimientosCreateManyInput>(data.mantenimientos, [
+        "fecha",
+        "createdAt",
+        "updatedAt",
+      ]);
+      if (mantenimientos.length > 0) await tx.mantenimientos.createMany({ data: mantenimientos });
+      const detalles = conFechas<Prisma.MantenimientoDetalleCreateManyInput>(data.mantenimientoDetalle, ["createdAt"]);
+      if (detalles.length > 0) await tx.mantenimientoDetalle.createMany({ data: detalles });
+      const itemPiezas = conFechas<Prisma.ChecklistItemPiezaCreateManyInput>(data.checklistItemPieza, ["createdAt"]);
+      if (itemPiezas.length > 0) await tx.checklistItemPieza.createMany({ data: itemPiezas });
       // Despiece: planos por modelo, sus globos y las piezas que fallaron en cada inspección
       const despieces = conFechas<Prisma.DespieceCreateManyInput>(data.despieces, ["createdAt", "updatedAt"]);
       if (despieces.length > 0) await tx.despiece.createMany({ data: despieces });
@@ -259,9 +229,9 @@ export async function POST(request: Request) {
           ? `Base de datos restaurada correctamente (${archivos.length} ${archivos.length === 1 ? "imagen de plano" : "imágenes de planos"})`
           : "Base de datos restaurada correctamente",
     });
-  } catch (error: any) {
+  } catch (error) {
     return NextResponse.json(
-      { message: "Error al restaurar el backup: " + error.message },
+      { message: "Error al restaurar el backup: " + (error instanceof Error ? error.message : String(error)) },
       { status: 500 },
     );
   }
