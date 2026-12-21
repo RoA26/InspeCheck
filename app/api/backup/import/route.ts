@@ -35,6 +35,10 @@ export async function POST(request: Request) {
     // Iniciar una transacción para asegurar que todas las operaciones se realicen correctamente (si una falla, se revierte todo)
     await prisma.$transaction(async (tx) => {
       // 1. Eliminar todo en orden inverso de claves foráneas
+      await tx.ordenCompraLinea.deleteMany();
+      await tx.ordenCompra.deleteMany();
+      await tx.piezaCodigo.deleteMany();
+      await tx.catalogoCodigos.deleteMany();
       await tx.inspeccionPiezaFalla.deleteMany();
       await tx.despieceMarcador.deleteMany();
       await tx.despiece.deleteMany();
@@ -192,6 +196,22 @@ export async function POST(request: Request) {
       const piezasFalla = conFechas<Prisma.InspeccionPiezaFallaCreateManyInput>(data.inspeccionPiezaFallas, ["createdAt"]);
       if (piezasFalla.length > 0) await tx.inspeccionPiezaFalla.createMany({ data: piezasFalla });
 
+      // Códigos de piezas por catálogo y órdenes de compra (respaldos desde la fase 6)
+      const catalogos = conFechas<Prisma.CatalogoCodigosCreateManyInput>(data.catalogosCodigos, ["createdAt", "updatedAt"]);
+      if (catalogos.length > 0) await tx.catalogoCodigos.createMany({ data: catalogos });
+      const codigos = conFechas<Prisma.PiezaCodigoCreateManyInput>(data.piezaCodigos, ["createdAt", "updatedAt"]);
+      if (codigos.length > 0) await tx.piezaCodigo.createMany({ data: codigos });
+      const ordenes = conFechas<Prisma.OrdenCompraCreateManyInput>(data.ordenesCompra, [
+        "fecha",
+        "emitidaAt",
+        "anuladaAt",
+        "createdAt",
+        "updatedAt",
+      ]);
+      if (ordenes.length > 0) await tx.ordenCompra.createMany({ data: ordenes });
+      const lineas = conFechas<Prisma.OrdenCompraLineaCreateManyInput>(data.ordenCompraLineas, ["createdAt", "updatedAt"]);
+      if (lineas.length > 0) await tx.ordenCompraLinea.createMany({ data: lineas });
+
       // 3. Resetear las secuencias de auto-incremento (SERIAL) de Postgres
       const tablesToReset = [
         "Usuarios",
@@ -218,6 +238,10 @@ export async function POST(request: Request) {
         "Despiece",
         "DespieceMarcador",
         "InspeccionPiezaFalla",
+        "CatalogoCodigos",
+        "PiezaCodigo",
+        "OrdenCompra",
+        "OrdenCompraLinea",
       ];
 
       for (const table of tablesToReset) {
