@@ -19,7 +19,7 @@ import {
 import Impresion from "@/app/components/reportes/Impresion";
 import { esFalla } from "@/lib/respuestas";
 import PiezasFallaReporte, { type PiezaFallaReporte } from "@/app/components/despiece/PiezasFallaReporte";
-import { DetalleCancelacion, EstadoJornada, MarcaIncompleta } from "@/app/components/jornada/EstadoJornada";
+import { DetalleCancelacion, EstadoJornada, MarcaIncompleta, MarcaNoAplica } from "@/app/components/jornada/EstadoJornada";
 
 import Dialogo, { CuerpoDialogo, PieDialogo } from "@/app/components/Dialogo";
 type Ubicacion = {
@@ -71,6 +71,9 @@ type InspeccionDetail = {
   observacion: string | null;
   // false: borrador del autoguardado (jornada pausada o cancelada a medias)
   completa: boolean;
+  // Equipo marcado «no aplica» en la jornada, con su motivo
+  noAplica?: boolean;
+  motivoNoAplica?: string | null;
   equipo: {
     codigo: string;
     serie: string | null;
@@ -553,7 +556,11 @@ export default function ReportesPage() {
                             </span>
                             <span className="font-extrabold text-base text-gray-900">{insp.equipo.codigo}</span>
                             <span className="ml-2 text-xs font-medium text-gray-500">{insp.equipo.tipoEquipo?.nombre}</span>
-                            {!insp.completa && <span className="ml-2"><MarcaIncompleta /></span>}
+                            {insp.noAplica ? (
+                              <span className="ml-2"><MarcaNoAplica motivo={insp.motivoNoAplica} /></span>
+                            ) : (
+                              !insp.completa && <span className="ml-2"><MarcaIncompleta /></span>
+                            )}
                           </div>
                           {insp.equipo.serie && (
                             <span className="text-xs font-semibold text-gray-500">

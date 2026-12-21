@@ -1,8 +1,11 @@
 import prisma from "@/lib/prisma";
 import {
+  EQUIPO_EN_RECORRIDO,
+  EQUIPO_RESUELTO,
   ESTADO_JORNADA,
   ESTADOS_ABIERTOS,
   JORNADA_PARA_INSPECCION,
+  equiposSinResolver,
   fechaHoyBogota,
   jornadaCerrada,
   jornadaDeSesion,
@@ -17,7 +20,8 @@ async function jornadasAbiertas(usuarioId: number | null) {
     include: {
       ...JORNADA_PARA_INSPECCION,
       equipoActual: { select: { id: true, codigo: true } },
-      _count: { select: { inspecciones: { where: { completa: true } } } },
+      // Equipos resueltos: completos o marcados «no aplica»
+      _count: { select: { inspecciones: { where: EQUIPO_RESUELTO } } },
     },
     orderBy: { updatedAt: "desc" },
   });
@@ -26,7 +30,7 @@ async function jornadasAbiertas(usuarioId: number | null) {
     by: ["ubicacionId"],
     where: {
       ubicacionId: { in: [...new Set(jornadas.map((j) => j.ubicacionId))] },
-      NOT: { estado: { equals: "inactivo", mode: "insensitive" } },
+      ...EQUIPO_EN_RECORRIDO,
     },
     _count: { _all: true },
   });
@@ -128,6 +132,19 @@ export async function PUT(request: Request) {
     const { jornada, error } = await jornadaDeSesion(Number(body.id), await sesion());
     if (error) return error;
     if (!ESTADOS_ABIERTOS.includes(jornada.estado)) return jornadaCerrada(jornada.estado);
+
+    // Solo se cierra con todos los equipos del recorrido completos o marcados «no aplica»
+    const faltan = await equiposSinResolver(jornada);
+    if (faltan.length > 0) {
+      const lista = faltan.slice(0, 5).map((e) => e.codigo).join(", ") + (faltan.length > 5 ? "…" : "");
+      return Response.json(
+        {
+          message: `Falta${faltan.length === 1 ? "" : "n"} ${faltan.length} equipo${faltan.length === 1 ? "" : "s"} por inspeccionar o marcar «no aplica»: ${lista}`,
+          faltan: faltan.map((e) => e.id),
+        },
+        { status: 409 }
+      );
+    }
 
     const actualizada = await prisma.jornadasInspeccion.update({
       where: { id: jornada.id },

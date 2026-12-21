@@ -29,11 +29,17 @@ import { borradorPendiente, descartarJornada, registrarBorrador, resultadoServid
 import { useAutoguardado, useCambiosEquipo } from "@/app/components/jornada/useAutoguardado";
 import { BotonMenu } from "@/app/components/CajonMenu";
 import JornadasAbiertas, { IndicadorGuardado } from "@/app/components/jornada/JornadasAbiertas";
-import { DialogoCancelarJornada, DialogoConfirmar } from "@/app/components/jornada/Dialogos";
+import { DialogoCancelarJornada, DialogoConfirmar, DialogoNoAplica } from "@/app/components/jornada/Dialogos";
+import { AvisoNoAplica, ListaFaltantes } from "@/app/components/jornada/EstadoJornada";
+import { BotonFinalizar, SelectorEquipos } from "@/app/components/jornada/SelectorEquipos";
 import {
   cancelarJornada,
   continuarJornada,
+  equiposFaltantes,
+  estadosDeInspecciones,
+  marcarNoAplica,
   pausarJornada,
+  type EstadoEquipoJornada,
   type JornadaAbierta,
   type JornadaInspeccion,
 } from "@/app/components/jornada/acciones";
@@ -98,13 +104,13 @@ export default function InspeccionMovilPage() {
 
   // Buscador de Equipos
   const [mostrarBuscador, setMostrarBuscador] = useState(false);
-  const [terminoBusqueda, setTerminoBusqueda] = useState("");
-  // Estado de cada equipo en la jornada: completo o borrador (autoguardado a medias)
-  const [estadoEquipos, setEstadoEquipos] = useState<Record<number, "completa" | "borrador">>({});
+  // Estado de cada equipo en la jornada: completo, borrador (autoguardado a medias) o «no aplica»
+  const [estadoEquipos, setEstadoEquipos] = useState<Record<number, EstadoEquipoJornada>>({});
+  const [motivosNoAplica, setMotivosNoAplica] = useState<Record<number, string>>({});
   // Equipo cuyas respuestas ya se cargaron (antes de eso no se autoguarda)
   const [equipoCargado, setEquipoCargado] = useState<number | null>(null);
   const autoguardado = useAutoguardado();
-  const [dialogo, setDialogo] = useState<"pausar" | "cancelar" | null>(null);
+  const [dialogo, setDialogo] = useState<"pausar" | "cancelar" | "noAplica" | null>(null);
   const [accionEnCurso, setAccionEnCurso] = useState(false);
   const [errorDialogo, setErrorDialogo] = useState("");
   const [aviso, setAviso] = useState("");
@@ -172,12 +178,13 @@ export default function InspeccionMovilPage() {
 
       const resInspList = await fetch(`/api/inspecciones?jornadaId=${jornadaId}`);
       const dataInspList = await resInspList.json();
-      const estados: Record<number, "completa" | "borrador"> = {};
-      for (const ins of dataInspList || []) estados[ins.equipoId] = ins.completa ? "completa" : "borrador";
+      const { estados, motivos } = estadosDeInspecciones(dataInspList || []);
       setEstadoEquipos(estados);
+      setMotivosNoAplica(motivos);
 
-      // Retomar donde quedó; si no se sabe, en el primer equipo sin completar
-      const primerIncompleto = listadoEquipos.findIndex((c: Equipo) => estados[c.id] !== "completa");
+      // Retomar donde quedó; si no se sabe, en el primer equipo sin resolver
+      const primero = equiposFaltantes(listadoEquipos as Equipo[], estados)[0];
+      const primerIncompleto = primero ? listadoEquipos.indexOf(primero) : -1;
       const dondeQuedo = listadoEquipos.findIndex((c: Equipo) => c.id === j.equipoActualId);
 
       if (primerIncompleto === -1 && listadoEquipos.length > 0) {
@@ -371,6 +378,7 @@ export default function InspeccionMovilPage() {
       }
 
       setEstadoEquipos((prev) => ({ ...prev, [equipoId]: "completa" }));
+      const restantes = equiposFaltantes(equipos, { ...estadoEquipos, [equipoId]: "completa" });
 
       // Con plano: primero el resumen coloreado del equipo
       if (guiada.despiece) {
@@ -378,11 +386,11 @@ export default function InspeccionMovilPage() {
           codigo: equipos[equipoActualIdx].codigo,
           estados: guiada.estados,
           fallas: guiada.resumenFallas(piezasFalla),
-          esUltimo: equipoActualIdx >= equipos.length - 1,
+          esUltimo: restantes.length === 0,
         });
         window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
-        avanzarEquipo();
+        avanzarEquipo({ id: equipoId, estado: "completa" });
       }
     } catch (err) {
       setMensajeError(err instanceof Error ? err.message : "Error al guardar");
@@ -391,12 +399,64 @@ export default function InspeccionMovilPage() {
     }
   };
 
-  const avanzarEquipo = () => {
+  // Siguiente equipo que falte en el orden del recorrido (vuelve al principio si hace falta);
+  // sin ninguno pendiente, al cierre
+  const avanzarEquipo = (resuelto?: { id: number; estado: EstadoEquipoJornada }) => {
     setResumen(null);
-    if (equipoActualIdx < equipos.length - 1) {
-      setEquipoActualIdx((idx) => idx + 1);
-    } else {
+    const estados = resuelto ? { ...estadoEquipos, [resuelto.id]: resuelto.estado } : estadoEquipos;
+    const pendientes = equiposFaltantes(equipos, estados);
+    if (pendientes.length === 0) {
       setPaso("cierre");
+      return;
+    }
+    const siguiente = pendientes.find((e) => equipos.indexOf(e) > equipoActualIdx) ?? pendientes[0];
+    const idx = equipos.indexOf(siguiente);
+    if (idx < equipoActualIdx) setAviso(`Llegaste al final del recorrido, pero faltan equipos. Seguimos con ${siguiente.codigo}.`);
+    setEquipoActualIdx(idx);
+  };
+
+  // Salto libre a cualquier equipo de la jornada (selector o lista de faltantes)
+  const irAEquipo = (idx: number) => {
+    setResumen(null);
+    setAviso("");
+    setMensajeError("");
+    setEquipoActualIdx(idx);
+    setPaso("inspeccionando");
+  };
+
+  const marcarEquipoNoAplica = async (motivo: string) => {
+    const equipo = equipos[equipoActualIdx];
+    if (!jornada || !equipo) return;
+    setAccionEnCurso(true);
+    setErrorDialogo("");
+    try {
+      await marcarNoAplica(jornada.id, equipo.id, motivo);
+      setEstadoEquipos((prev) => ({ ...prev, [equipo.id]: "na" }));
+      setMotivosNoAplica((prev) => ({ ...prev, [equipo.id]: motivo }));
+      setDialogo(null);
+      avanzarEquipo({ id: equipo.id, estado: "na" });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      setErrorDialogo(err instanceof Error ? err.message : "No se pudo marcar el equipo");
+    } finally {
+      setAccionEnCurso(false);
+    }
+  };
+
+  const quitarNoAplica = async () => {
+    const equipo = equipos[equipoActualIdx];
+    if (!jornada || !equipo) return;
+    setMensajeError("");
+    try {
+      const estado = await marcarNoAplica(jornada.id, equipo.id, null);
+      setEstadoEquipos((prev) => {
+        const n = { ...prev };
+        if (estado) n[equipo.id] = estado;
+        else delete n[equipo.id];
+        return n;
+      });
+    } catch (err) {
+      setMensajeError(err instanceof Error ? err.message : "No se pudo quitar la marca");
     }
   };
 
@@ -470,7 +530,11 @@ export default function InspeccionMovilPage() {
     }
   };
 
-  const abrirDialogo = (d: "pausar" | "cancelar") => {
+  const faltantes = equiposFaltantes(equipos, estadoEquipos);
+  const equipoActual = equipos[equipoActualIdx];
+  const faltanOtros = faltantes.filter((e) => e.id !== equipoActual?.id).length;
+
+  const abrirDialogo = (d: "pausar" | "cancelar" | "noAplica") => {
     setErrorDialogo("");
     setDialogo(d);
   };
@@ -484,6 +548,7 @@ export default function InspeccionMovilPage() {
   const reiniciarFlujo = () => {
     setEquipoCargado(null);
     setEstadoEquipos({});
+    setMotivosNoAplica({});
     setResumen(null);
     setJornada(null);
     setEquipos([]);
@@ -688,18 +753,27 @@ export default function InspeccionMovilPage() {
               </div>
 
               <div className="space-y-2 pt-2.5 border-t border-slate-100">
+                <SelectorEquipos
+                  equipos={equipos}
+                  estados={estadoEquipos}
+                  actualIdx={equipoActualIdx}
+                  onElegir={irAEquipo}
+                  abierto={mostrarBuscador}
+                  onAbierto={setMostrarBuscador}
+                />
                 <div className="flex justify-between items-center">
-                  <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Progreso</span>
-                  <span className="text-base font-extrabold text-slate-700">
-                    {equipoActualIdx + 1} de {equipos.length} equipos
+                  <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Resueltos</span>
+                  <span className="text-sm font-extrabold text-slate-700">
+                    {equipos.length - faltantes.length} de {equipos.length} equipos
                   </span>
                 </div>
                 <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
                   <div
                     className="bg-brand-600 h-full rounded-full transition-all duration-300"
-                    style={{ width: `${((equipoActualIdx + 1) / equipos.length) * 100}%` }}
+                    style={{ width: `${((equipos.length - faltantes.length) / equipos.length) * 100}%` }}
                   />
                 </div>
+                <BotonFinalizar grande className="w-full" faltan={faltantes.length} onClick={() => setPaso("cierre")} />
               </div>
               <div className="pt-2.5 border-t border-slate-100 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
@@ -721,10 +795,7 @@ export default function InspeccionMovilPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setTerminoBusqueda("");
-                    setMostrarBuscador(true);
-                  }}
+                  onClick={() => setMostrarBuscador(true)}
                   className="p-2 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-brand-600 transition-colors"
                   title="Buscar equipo"
                 >
@@ -742,10 +813,7 @@ export default function InspeccionMovilPage() {
                     </h3>
                     <button
                       type="button"
-                      onClick={() => {
-                        setTerminoBusqueda("");
-                        setMostrarBuscador(true);
-                      }}
+                      onClick={() => setMostrarBuscador(true)}
                       className="p-1 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-brand-600 transition-colors flex items-center justify-center"
                       title="Buscar equipo"
                     >
@@ -796,12 +864,16 @@ export default function InspeccionMovilPage() {
                 despiece={guiada.despiece}
                 fallas={resumen.fallas}
                 esUltimo={resumen.esUltimo}
-                onContinuar={avanzarEquipo}
+                onContinuar={() => avanzarEquipo()}
                 onCorregir={() => setResumen(null)}
               />
             )}
 
             {!resumen && (<>
+
+            {estadoEquipos[equipoActual.id] === "na" && (
+              <AvisoNoAplica motivo={motivosNoAplica[equipoActual.id]} onQuitar={() => void quitarNoAplica()} />
+            )}
 
             {/* Lista del Checklist Móvil */}
             <div className="space-y-3">
@@ -1044,10 +1116,27 @@ export default function InspeccionMovilPage() {
                 disabled={guardando}
                 className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-sm font-bold shadow-xs transition-colors"
               >
-                <span>{guardando ? "Guardando..." : equipoActualIdx === equipos.length - 1 ? "Terminar" : "Siguiente Equipo"}</span>
+                <span>
+                  {guardando
+                    ? "Guardando..."
+                    : faltanOtros > 0
+                        ? "Siguiente Equipo"
+                        : "Terminar"}
+                </span>
                 <ChevronRight size={16} />
               </button>
             </div>
+            {estadoEquipos[equipoActual.id] !== "na" && (
+              <button
+                type="button"
+                onClick={() => abrirDialogo("noAplica")}
+                disabled={guardando}
+                className="w-full min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 text-sm font-semibold text-slate-600 active:bg-slate-100"
+              >
+                <Ban size={16} />
+                Este equipo no aplica
+              </button>
+            )}
             </>)}
           </div>
         )}
@@ -1060,11 +1149,13 @@ export default function InspeccionMovilPage() {
             </div>
 
             <div className="space-y-1 text-center">
-              <h3 className="text-xl font-extrabold text-slate-900">Recorrido Terminado</h3>
+              <h3 className="text-xl font-extrabold text-slate-900">{faltantes.length > 0 ? "Faltan equipos" : "Recorrido Terminado"}</h3>
               <p className="text-base text-slate-500 leading-relaxed">
                 Ingresa comentarios generales de la jornada para finalizar el registro.
               </p>
             </div>
+
+            <ListaFaltantes faltantes={faltantes} equipos={equipos} onIr={irAEquipo} />
 
             <div className="space-y-3">
               <textarea
@@ -1076,10 +1167,24 @@ export default function InspeccionMovilPage() {
 
               <button
                 onClick={finalizarJornada}
-                disabled={guardando}
-                className="w-full flex items-center justify-center gap-2 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-xs transition-all text-sm disabled:opacity-70"
+                disabled={guardando || faltantes.length > 0}
+                className="w-full min-h-11 flex items-center justify-center gap-2 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-xs transition-all text-sm disabled:opacity-50"
               >
-                <span>{guardando ? "Guardando..." : "Finalizar Jornada"}</span>
+                <span>
+                  {guardando
+                    ? "Guardando..."
+                    : faltantes.length > 0
+                      ? `Finalizar Jornada · faltan ${faltantes.length}`
+                      : "Finalizar Jornada"}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => irAEquipo(Math.min(equipoActualIdx, equipos.length - 1))}
+                className="w-full min-h-11 flex items-center justify-center gap-1 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 active:bg-slate-50"
+              >
+                <ChevronLeft size={16} />
+                Volver a los equipos
               </button>
               <IndicadorGuardado estado={autoguardado} />
               {barraAcciones}
@@ -1111,111 +1216,6 @@ export default function InspeccionMovilPage() {
           </div>
         )}
 
-        {/* Buscador de Equipos (Modal Móvil) */}
-        {mostrarBuscador && (
-          <div className="fixed inset-0 z-50 flex flex-col justify-end">
-            {/* Fondo oscuro */}
-            <div 
-              className="absolute inset-0 bg-black/40 backdrop-blur-xs" 
-              onClick={() => setMostrarBuscador(false)} 
-            />
-            {/* Panel Desplizable */}
-            <div className="relative w-full max-h-[80vh] bg-white rounded-t-2xl shadow-2xl flex flex-col z-10 overflow-hidden animate-in slide-in-from-bottom duration-250">
-              {/* Header de Búsqueda */}
-              <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-                <span className="text-sm font-extrabold text-slate-800">
-                  Seleccionar Equipo ({equipos.length})
-                </span>
-                <button
-                  onClick={() => setMostrarBuscador(false)}
-                  className="p-1 text-slate-450 hover:bg-slate-100 hover:text-slate-600 rounded-full transition-all"
-                >
-                  <XIcon size={18} />
-                </button>
-              </div>
-
-              {/* Input de Búsqueda */}
-              <div className="p-3 border-b border-slate-100">
-                <div className="relative">
-                  <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    value={terminoBusqueda}
-                    onChange={(e) => setTerminoBusqueda(e.target.value)}
-                    placeholder="Buscar por código o modelo..."
-                    className="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[16px] md:text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all font-semibold"
-                  />
-                  {terminoBusqueda && (
-                    <button
-                      onClick={() => setTerminoBusqueda("")}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 hover:bg-slate-200 rounded-full text-slate-400"
-                    >
-                      <XIcon size={12} />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Lista de Equipos */}
-              <div className="flex-1 overflow-y-auto p-3 space-y-1.5 min-h-[200px]">
-                {equipos
-                  .filter((c) => {
-                    const term = terminoBusqueda.toLowerCase().trim();
-                    if (!term) return true;
-                    return (
-                      c.codigo.toLowerCase().includes(term) ||
-                      c.modelo.nombre.toLowerCase().includes(term)
-                    );
-                  })
-                  .map((c) => {
-                    // Índice en la lista completa (la filtrada no coincide)
-                    const i = equipos.indexOf(c);
-                    const isInspected = estadoEquipos[c.id] === "completa";
-                    const isActive = i === equipoActualIdx;
-                    return (
-                      <button
-                        key={c.id}
-                        onClick={() => {
-                          setResumen(null);
-                          setEquipoActualIdx(i);
-                          setMostrarBuscador(false);
-                        }}
-                        className={`w-full flex items-center justify-between p-3 rounded-xl border text-left transition-all ${
-                          isActive
-                            ? "bg-brand-50 border-brand-200 text-brand-800 font-extrabold"
-                            : "bg-white hover:bg-slate-50 border-slate-100 text-slate-700"
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <span className="text-sm font-bold block">{c.codigo}</span>
-                          <span className="text-xs text-slate-400 font-semibold uppercase">{c.modelo.nombre}</span>
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          {isInspected && (
-                            <span className="px-2 py-0.5 bg-green-50 text-green-700 font-bold border border-green-200 rounded-lg text-[11px] flex items-center gap-0.5">
-                              <Check size={8} />
-                              Respondido
-                            </span>
-                          )}
-                          {estadoEquipos[c.id] === "borrador" && (
-                            <span className="px-2 py-0.5 bg-amber-50 text-amber-700 font-semibold border border-amber-200 rounded-lg text-[11px]">
-                              A medias
-                            </span>
-                          )}
-                          {!estadoEquipos[c.id] && (
-                            <span className="px-2 py-0.5 bg-slate-50 text-slate-400 font-semibold border border-slate-100 rounded-lg text-[11px]">
-                              Pendiente
-                            </span>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-              </div>
-            </div>
-          </div>
-        )}
       </main>
 
       {dialogo === "pausar" && jornada && (
@@ -1235,6 +1235,15 @@ export default function InspeccionMovilPage() {
           }
           confirmar="Pausar y salir"
           onConfirmar={() => void pausarYSalir()}
+          onCerrar={() => setDialogo(null)}
+          ocupado={accionEnCurso}
+          error={errorDialogo}
+        />
+      )}
+      {dialogo === "noAplica" && equipoActual && (
+        <DialogoNoAplica
+          codigo={equipoActual.codigo}
+          onConfirmar={(m) => void marcarEquipoNoAplica(m)}
           onCerrar={() => setDialogo(null)}
           ocupado={accionEnCurso}
           error={errorDialogo}

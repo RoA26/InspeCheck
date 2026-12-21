@@ -182,10 +182,13 @@ async function guardarInspeccion(request: Request, completaPorDefecto: boolean) 
           observacion: body.observacion || null,
           completa,
         },
+        // Responder el equipo le quita la marca «no aplica»
         update: {
           horaFin: completa ? ahora : null,
           observacion: body.observacion || null,
           completa,
+          noAplica: false,
+          motivoNoAplica: null,
         },
       });
 
@@ -237,4 +240,72 @@ export async function POST(request: Request) {
 // Autoguardado: borrador, o completa si el cliente lo indica
 export async function PUT(request: Request) {
   return guardarInspeccion(request, false);
+}
+
+/**
+ * Marca o desmarca un equipo como «no aplica» en la jornada (fuera de
+ * servicio, sin acceso…). Con motivo obligatorio; lo ya respondido se
+ * conserva, pero la inspección deja de estar completa. Al quitar la marca, si
+ * el equipo no tenía nada respondido vuelve a quedar pendiente.
+ * Cuerpo: { jornadaId, equipoId, noAplica: boolean, motivo? }
+ */
+export async function PATCH(request: Request) {
+  try {
+    const body = await request.json();
+    const equipoId = Number(body.equipoId);
+    const { jornada, error } = await jornadaDeSesion(Number(body.jornadaId), await sesion());
+    if (error) return error;
+    if (!ESTADOS_ABIERTOS.includes(jornada.estado)) return jornadaCerrada(jornada.estado);
+
+    const equipo = await prisma.equipo.findUnique({ where: { id: equipoId }, select: { ubicacionId: true } });
+    if (!equipo || equipo.ubicacionId !== jornada.ubicacionId) {
+      return Response.json({ message: "El equipo no es de la ubicación de la jornada" }, { status: 400 });
+    }
+    if (typeof body.noAplica !== "boolean") {
+      return Response.json({ message: "Indica si el equipo aplica o no" }, { status: 400 });
+    }
+    const clave = { jornadaId_equipoId: { jornadaId: jornada.id, equipoId } };
+
+    if (body.noAplica) {
+      const motivo = String(body.motivo ?? "").trim().slice(0, 500);
+      if (!motivo) return Response.json({ message: "Escribe por qué no aplica" }, { status: 400 });
+      await prisma.$transaction([
+        prisma.inspecciones.upsert({
+          where: clave,
+          create: { jornadaId: jornada.id, equipoId, horaInicio: new Date(), noAplica: true, motivoNoAplica: motivo },
+          update: { completa: false, horaFin: null, noAplica: true, motivoNoAplica: motivo },
+        }),
+        prisma.jornadasInspeccion.update({ where: { id: jornada.id }, data: { equipoActualId: equipoId } }),
+      ]);
+      return Response.json({ estado: "na", motivo });
+    }
+
+    const actual = await prisma.inspecciones.findUnique({
+      where: clave,
+      select: {
+        id: true,
+        observacion: true,
+        _count: {
+          select: {
+            // El autoguardado manda todos los ítems, también los vacíos
+            respuestas: { where: { OR: [{ estado: { not: "" } }, { observacion: { not: null } }] } },
+            piezasFalla: true,
+          },
+        },
+      },
+    });
+    if (!actual) return Response.json({ estado: "pendiente" });
+    // Sin nada respondido, la fila solo existía por la marca: se quita
+    if (actual._count.respuestas === 0 && actual._count.piezasFalla === 0 && !actual.observacion) {
+      await prisma.$transaction([
+        prisma.respuestasChecklist.deleteMany({ where: { inspeccionId: actual.id } }),
+        prisma.inspecciones.delete({ where: { id: actual.id } }),
+      ]);
+      return Response.json({ estado: "pendiente" });
+    }
+    await prisma.inspecciones.update({ where: { id: actual.id }, data: { noAplica: false, motivoNoAplica: null } });
+    return Response.json({ estado: "borrador" });
+  } catch {
+    return Response.json({ message: "Error al marcar el equipo" }, { status: 500 });
+  }
 }
