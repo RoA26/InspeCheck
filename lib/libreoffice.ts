@@ -4,6 +4,7 @@ import fs from "fs/promises";
 import path from "path";
 import os from "os";
 import crypto from "crypto";
+import { ColaLlena, crearCola } from "@/lib/cola";
 
 const execFileAsync = promisify(execFile);
 
@@ -19,11 +20,8 @@ const TIEMPO_MAXIMO_MS = 120_000;
 /** Conversiones que pueden esperar turno; más allá se rechaza con «ocupado». */
 const MAX_EN_ESPERA = 6;
 
-export class LibreOfficeOcupado extends Error {
-  constructor() {
-    super("Hay varias conversiones a PDF en curso; inténtalo de nuevo en un momento");
-  }
-}
+/** Demasiadas conversiones esperando turno. */
+export { ColaLlena as LibreOfficeOcupado };
 
 function binarioSoffice(): string {
   if (process.env.SOFFICE_PATH) return process.env.SOFFICE_PATH;
@@ -31,22 +29,7 @@ function binarioSoffice(): string {
   return "soffice";
 }
 
-// Cola: cada conversión espera a que termine la anterior (salga bien o mal)
-let cola: Promise<unknown> = Promise.resolve();
-let enEspera = 0;
-
-function enCola<T>(tarea: () => Promise<T>): Promise<T> {
-  if (enEspera >= MAX_EN_ESPERA) return Promise.reject(new LibreOfficeOcupado());
-  enEspera++;
-  const turno = cola.then(tarea, tarea);
-  cola = turno.then(
-    () => undefined,
-    () => undefined,
-  );
-  return turno.finally(() => {
-    enEspera--;
-  });
-}
+const enCola = crearCola(MAX_EN_ESPERA, "Hay varias conversiones a PDF en curso; inténtalo de nuevo en un momento");
 
 /** Convierte el libro (bytes .xlsx) a PDF y devuelve los bytes del PDF. */
 export function excelAPdf(xlsx: Buffer, nombreBase: string): Promise<Buffer> {

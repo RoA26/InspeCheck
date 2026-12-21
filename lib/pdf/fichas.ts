@@ -1,5 +1,6 @@
 import sharp from "sharp";
 import prisma from "@/lib/prisma";
+import { crearCola } from "@/lib/cola";
 import { leerArchivo } from "@/lib/almacenamiento";
 import { ETIQUETA_ESTADO, SIN_CODIGO, requiereAviso, type EstadoCodigo } from "@/lib/codigos";
 import { fechaCorta, nombreArchivo } from "@/lib/excel/estilos";
@@ -28,6 +29,11 @@ export class ErrorFicha extends Error {
 }
 
 const ULTIMAS = 10;
+
+// Una ficha a la vez (rasterizar planos pide memoria; el VPS tiene 1 GB)
+const enCola = crearCola(4, "Se están generando otras fichas; inténtalo de nuevo en un momento");
+// Sin caché de libvips: cada ficha suelta la memoria de sus planos al terminar
+sharp.cache(false);
 // Lado máximo del plano rasterizado: nítido impreso en A4 sin pesar de más
 const PLANO_MAX_PX = 2000;
 
@@ -97,7 +103,8 @@ async function planoRasterizado(archivo: string): Promise<{ png: Buffer; ancho: 
     const { data, info } = await sharp(original, { density: 150, limitInputPixels: 80_000_000 })
       .flatten({ background: "#ffffff" })
       .resize({ width: PLANO_MAX_PX, height: PLANO_MAX_PX, fit: "inside", withoutEnlargement: true })
-      .png({ palette: true, quality: 90, compressionLevel: 9 })
+      // JPEG: pdfkit lo inserta tal cual, sin descomprimirlo en memoria como a un PNG
+      .jpeg({ quality: 88, chromaSubsampling: "4:4:4" })
       .toBuffer({ resolveWithObject: true });
     return { png: data, ancho: info.width, alto: info.height };
   } catch {
@@ -199,7 +206,15 @@ function datosDelModelo(datos: DatosModelo): [string, string][] {
 
 // ------------------------------------------------------------------ fichas
 
-export async function fichaModelo(modeloId: number): Promise<{ pdf: Buffer; archivo: string }> {
+export function fichaModelo(modeloId: number): Promise<{ pdf: Buffer; archivo: string }> {
+  return enCola(() => generarFichaModelo(modeloId));
+}
+
+export function fichaEquipo(equipoId: number): Promise<{ pdf: Buffer; archivo: string }> {
+  return enCola(() => generarFichaEquipo(equipoId));
+}
+
+async function generarFichaModelo(modeloId: number): Promise<{ pdf: Buffer; archivo: string }> {
   if (!Number.isInteger(modeloId)) throw new ErrorFicha(400, "Modelo no válido");
   const datos = await cargarModelo(modeloId);
   const { modelo } = datos;
@@ -216,7 +231,7 @@ export async function fichaModelo(modeloId: number): Promise<{ pdf: Buffer; arch
   return { pdf: await pdf.terminar(), archivo: `Ficha_modelo_${nombreArchivo(modelo.nombre)}.pdf` };
 }
 
-export async function fichaEquipo(equipoId: number): Promise<{ pdf: Buffer; archivo: string }> {
+async function generarFichaEquipo(equipoId: number): Promise<{ pdf: Buffer; archivo: string }> {
   if (!Number.isInteger(equipoId)) throw new ErrorFicha(400, "Equipo no válido");
   const equipo = await prisma.equipo.findUnique({
     where: { id: equipoId },
