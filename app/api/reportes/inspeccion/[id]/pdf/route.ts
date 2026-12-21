@@ -5,7 +5,7 @@ import fs from "fs/promises";
 import path from "path";
 import os from "os";
 import crypto from "crypto";
-import { generarExcelJornada } from "@/lib/generarExcelJornada";
+import { ErrorExcel, generarExcelJornada } from "@/lib/excel/jornada";
 
 const execFileAsync = promisify(execFile);
 
@@ -21,21 +21,13 @@ function resolverBinarioSoffice(): string {
 
 export async function GET(
   request: Request,
-  { params }: { params: Promise<{ id: string }> | { id: string } },
+  { params }: { params: Promise<{ id: string }> },
 ) {
   let tmpDir: string | null = null;
 
   try {
     const resolvedParams = await params;
     const jornadaId = Number(resolvedParams.id);
-
-    if (isNaN(jornadaId)) {
-      return NextResponse.json(
-        { message: "El ID de la jornada no es válido" },
-        { status: 400 },
-      );
-    }
-
     const { workbook, baseFilename } = await generarExcelJornada(jornadaId);
     const xlsxBuffer = Buffer.from(await workbook.xlsx.writeBuffer());
 
@@ -67,16 +59,16 @@ export async function GET(
         "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(baseFilename + ".pdf")}`,
       },
     });
-  } catch (error: any) {
+  } catch (error) {
+    if (error instanceof ErrorExcel) {
+      return NextResponse.json({ message: error.message }, { status: error.status });
+    }
     console.error("ERROR DETALLADO EN EXPORTAR PDF:", error);
+    const e = error as NodeJS.ErrnoException;
     const message =
-      error.message === "JORNADA_NO_ENCONTRADA"
-        ? "Jornada no encontrada"
-        : error.message === "SIN_INSPECCIONES"
-          ? "No hay inspecciones completas en esta jornada para exportar"
-          : error.code === "ENOENT"
-            ? "LibreOffice (soffice) no está instalado o no se encontró en el PATH del servidor"
-            : "No se pudo generar el archivo PDF: " + error.message;
+      e.code === "ENOENT"
+        ? "LibreOffice (soffice) no está instalado o no se encontró en el PATH del servidor"
+        : "No se pudo generar el archivo PDF: " + e.message;
     return NextResponse.json({ message }, { status: 500 });
   } finally {
     if (tmpDir) {

@@ -52,6 +52,11 @@ export async function GET() {
       despieces,
       despieceMarcadores: await prisma.despieceMarcador.findMany(),
       inspeccionPiezaFallas: await prisma.inspeccionPiezaFalla.findMany(),
+      // Códigos de piezas por catálogo y órdenes de compra (fase 6)
+      catalogosCodigos: await prisma.catalogoCodigos.findMany(),
+      piezaCodigos: await prisma.piezaCodigo.findMany(),
+      ordenesCompra: await prisma.ordenCompra.findMany(),
+      ordenCompraLineas: await prisma.ordenCompraLinea.findMany(),
       archivosDespiece: await archivosDePlanos(despieces),
     };
 

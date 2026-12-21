@@ -22,6 +22,9 @@ model Usuarios {
   jornadas           JornadasInspeccion[] @relation("JornadaUsuario")
   jornadasCanceladas JornadasInspeccion[] @relation("JornadaCanceladaPor")
   mantenimientos     Mantenimientos[]
+  ordenesCreadas     OrdenCompra[]        @relation("OrdenCreadaPor")
+  ordenesEmitidas    OrdenCompra[]        @relation("OrdenEmitidaPor")
+  ordenesAnuladas    OrdenCompra[]        @relation("OrdenAnuladaPor")
 }
 
 // 1. Ubicaciones
@@ -34,9 +37,10 @@ model Ubicaciones {
   updatedAt   DateTime @updatedAt
 
   // Relaciones
-  equipos    Equipo[]
-  jornadas   JornadasInspeccion[]
-  checklists UbicacionChecklist[]
+  equipos       Equipo[]
+  jornadas      JornadasInspeccion[]
+  checklists    UbicacionChecklist[]
+  ordenesCompra OrdenCompra[]
 }
 
 // 2. Tipos de equipo (cañón de aire, bomba, compresor...)
@@ -161,6 +165,7 @@ model JornadasInspeccion {
   equipoActual Equipo?        @relation("JornadaEquipoActual", fields: [equipoActualId], references: [id], onDelete: SetNull)
   canceladaPor Usuarios?      @relation("JornadaCanceladaPor", fields: [canceladaPorId], references: [id], onDelete: SetNull)
   inspecciones Inspecciones[]
+  ordenes      OrdenCompra[]
 }
 
 // 7. Inspecciones individuales por equipo
@@ -384,6 +389,8 @@ model Piezas {
   itemMappings  ChecklistItemPieza[]
   marcadores    DespieceMarcador[]
   fallas        InspeccionPiezaFalla[]
+  codigos       PiezaCodigo[]
+  lineasOrden   OrdenCompraLinea[]
 
   // Destino de la FK compuesta de DespieceMarcador: la pieza es del modelo del plano
   @@unique([id, modeloId])
@@ -497,5 +504,117 @@ model InspeccionPiezaFalla {
   pieza      Piezas         @relation(fields: [piezaId], references: [id], onDelete: Restrict)
 
   @@unique([inspeccionId, itemId, piezaId])
+  @@index([piezaId])
+}
+
+// 12. Códigos de las piezas en sistemas externos (cliente o proveedor).
+// Piezas.codigoParte sigue siendo el SKU de Poliway; aquí van, p. ej., los códigos Martin con que compra Argos.
+enum TipoCatalogoCodigos {
+  CLIENTE
+  PROVEEDOR
+}
+
+enum EstadoCodigo {
+  CONFIRMADO
+  REVISAR
+  DUDOSO
+}
+
+model CatalogoCodigos {
+  id          Int                 @id @default(autoincrement())
+  nombre      String              @unique // ej. "Argos (Martin)"
+  tipo        TipoCatalogoCodigos
+  descripcion String?
+  activo      Boolean             @default(true)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  codigos PiezaCodigo[]
+  ordenes OrdenCompra[]
+}
+
+model PiezaCodigo {
+  id         Int          @id @default(autoincrement())
+  piezaId    Int
+  catalogoId Int
+  // Sin @unique: un mismo código puede ir en piezas de varios modelos
+  codigo     String
+  estado     EstadoCodigo @default(REVISAR)
+  nota       String?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  pieza    Piezas          @relation(fields: [piezaId], references: [id], onDelete: Cascade)
+  catalogo CatalogoCodigos @relation(fields: [catalogoId], references: [id], onDelete: Cascade)
+
+  @@unique([catalogoId, piezaId])
+  @@index([piezaId])
+  @@index([catalogoId, codigo])
+}
+
+// 13. Órdenes de compra: solo piezas, códigos y cantidades (sin precios).
+enum EstadoOrdenCompra {
+  BORRADOR
+  EMITIDA
+  ANULADA
+}
+
+model OrdenCompra {
+  id                Int               @id @default(autoincrement())
+  numero            String            @unique // OC-2026-0001
+  anio              Int
+  secuencia         Int
+  fecha             DateTime          @db.Date
+  estado            EstadoOrdenCompra @default(BORRADOR)
+  // Qué códigos de cliente se muestran en la orden
+  catalogoClienteId Int
+  ubicacionId       Int?
+  // Jornada de origen, si la orden se armó con sus piezas en falla
+  jornadaId         Int?
+  creadaPorId       Int
+  observacion       String?
+  emitidaAt         DateTime?
+  emitidaPorId      Int?
+  anuladaAt         DateTime?
+  anuladaPorId      Int?
+  motivoAnulacion   String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  catalogoCliente CatalogoCodigos     @relation(fields: [catalogoClienteId], references: [id])
+  ubicacion       Ubicaciones?        @relation(fields: [ubicacionId], references: [id], onDelete: SetNull)
+  jornada         JornadasInspeccion? @relation(fields: [jornadaId], references: [id], onDelete: SetNull)
+  creadaPor       Usuarios            @relation("OrdenCreadaPor", fields: [creadaPorId], references: [id])
+  emitidaPor      Usuarios?           @relation("OrdenEmitidaPor", fields: [emitidaPorId], references: [id], onDelete: SetNull)
+  anuladaPor      Usuarios?           @relation("OrdenAnuladaPor", fields: [anuladaPorId], references: [id], onDelete: SetNull)
+  lineas          OrdenCompraLinea[]
+
+  @@unique([anio, secuencia])
+  @@index([estado, fecha])
+}
+
+model OrdenCompraLinea {
+  id          Int     @id @default(autoincrement())
+  ordenId     Int
+  piezaId     Int
+  posicion    Int     @default(0)
+  cantidad    Int // > 0 (restricción CHECK en la base)
+  observacion String?
+
+  // Copias congeladas al emitir (o anular): en borrador se leen en vivo de la pieza y sus códigos
+  nombrePieza   String?
+  modeloNombre  String?
+  itemNumero    Int?
+  skuPoliway    String?
+  codigoCliente String?
+  estadoCodigo  EstadoCodigo?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orden OrdenCompra @relation(fields: [ordenId], references: [id], onDelete: Cascade)
+  pieza Piezas      @relation(fields: [piezaId], references: [id])
+
+  @@unique([ordenId, piezaId])
   @@index([piezaId])
 }

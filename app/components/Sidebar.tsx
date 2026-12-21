@@ -12,7 +12,9 @@ import {
   ClipboardList,
   ClipboardCheck,
   Wrench,
-  LayoutDashboard
+  LayoutDashboard,
+  Tags,
+  ShoppingCart
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { BRAND } from "@/lib/brand";
@@ -163,7 +165,7 @@ export const Sidebar = ({ isCollapsed, toggleSidebar }: SidebarProps) => {
             )}
 
             {/* --- Sección: Reportes --- */}
-            {(role === "admin" || role === "usuario") && !isCollapsed && (
+            {(role === "admin" || role === "usuario" || role === "ingeniero") && !isCollapsed && (
               <div className="text-[10px] font-semibold text-graphite-400 uppercase tracking-widest my-4 px-4">
                 Reportes
               </div>
@@ -176,6 +178,17 @@ export const Sidebar = ({ isCollapsed, toggleSidebar }: SidebarProps) => {
                 icon={<FileText size={22} />}
                 label="Reportes"
                 active={pathname === "/reportes"}
+                isCollapsed={isCollapsed}
+              />
+            )}
+
+            {/* Órdenes de compra: admin e ingeniero las gestionan, usuario solo las ve */}
+            {(role === "admin" || role === "usuario" || role === "ingeniero") && (
+              <SidebarItem
+                href="/ordenes-compra"
+                icon={<ShoppingCart size={22} />}
+                label="Órdenes"
+                active={pathname.startsWith("/ordenes-compra")}
                 isCollapsed={isCollapsed}
               />
             )}
@@ -193,7 +206,18 @@ export const Sidebar = ({ isCollapsed, toggleSidebar }: SidebarProps) => {
                 href="/configuracion/tipos-equipo"
                 icon={<Shapes size={22} />}
                 label="Tipos de equipo"
-                active={pathname.startsWith("/configuracion")}
+                active={pathname.startsWith("/configuracion") && !pathname.startsWith("/configuracion/catalogos-codigos")}
+                isCollapsed={isCollapsed}
+              />
+            )}
+
+            {/* Códigos de piezas por cliente/proveedor: solo admin */}
+            {role === "admin" && (
+              <SidebarItem
+                href="/configuracion/catalogos-codigos"
+                icon={<Tags size={22} />}
+                label="Códigos"
+                active={pathname.startsWith("/configuracion/catalogos-codigos")}
                 isCollapsed={isCollapsed}
               />
             )}

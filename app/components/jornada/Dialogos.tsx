@@ -3,16 +3,18 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /** Diálogo modal propio (no el confirm() del navegador): hoja inferior en móvil, centrado en escritorio. */
-function Dialogo({
+export function Dialogo({
   titulo,
   children,
   onCerrar,
   ocupado,
+  ancho = "md",
 }: {
   titulo: string;
   children: ReactNode;
   onCerrar: () => void;
   ocupado?: boolean;
+  ancho?: "md" | "lg";
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const cerrar = useRef(onCerrar);
@@ -44,7 +46,7 @@ function Dialogo({
         role="dialog"
         aria-modal="true"
         aria-label={titulo}
-        className="relative z-10 w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl shadow-lg p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4"
+        className={`relative z-10 w-full ${ancho === "lg" ? "sm:max-w-xl" : "sm:max-w-md"} bg-white rounded-t-2xl sm:rounded-2xl shadow-lg p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 max-h-[92dvh] overflow-y-auto`}
       >
         <h2 className="text-lg font-bold text-gray-900">{titulo}</h2>
         {children}
@@ -53,7 +55,7 @@ function Dialogo({
   );
 }
 
-function Botones({
+export function Botones({
   confirmar,
   onConfirmar,
   onCerrar,
