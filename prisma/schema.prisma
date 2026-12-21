@@ -618,3 +618,20 @@ model OrdenCompraLinea {
   @@unique([ordenId, piezaId])
   @@index([piezaId])
 }
+
+// 14. Logos de los documentos (empresa, proveedor, cliente…), hasta 3, en el
+// orden en que salen en el encabezado de fichas, Excel y órdenes. La imagen vive
+// en disco (UPLOADS_DIR/logos), no en la base; se guarda además una copia PNG
+// para Excel y PDF (un SVG se rasteriza al subirlo).
+model Logo {
+  id         Int      @id @default(autoincrement())
+  nombre     String
+  orden      Int      @default(0)
+  archivo    String // original (PNG o SVG), ruta relativa dentro de UPLOADS_DIR
+  archivoPng String // copia PNG para los documentos
+  mime       String // image/png | image/svg+xml
+  ancho      Int // px de la copia PNG
+  alto       Int
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
