@@ -100,3 +100,50 @@ export function mejorPlanoPara(planos: PlanoDespiece[], piezaIds: number[]): num
 export function etiquetaPieza(p: Pick<PiezaDespiece, "itemNumero" | "nombre">): string {
   return p.itemNumero != null ? `${p.itemNumero}. ${p.nombre}` : p.nombre;
 }
+
+// ---------- Piezas en falla durante la inspección ----------
+
+export type FallaPieza = { observacion: string; foto: string | null };
+// ítem -> pieza -> detalle
+export type FallasPorItem = Record<number, Record<number, FallaPieza>>;
+
+export function seleccionDeFallas(fallas: FallasPorItem): Record<number, number[]> {
+  const sel: Record<number, number[]> = {};
+  for (const [itemId, piezas] of Object.entries(fallas)) sel[Number(itemId)] = Object.keys(piezas).map(Number);
+  return sel;
+}
+
+export type PiezaFallaGuardar = { itemId: number; piezaId: number; observacion: string | null; foto: string | null };
+
+/**
+ * Lista de piezas en falla para guardar. Un ítem en falla con una sola pieza la
+ * registra sola; con varias exige que se marque al menos una (devuelve el ítem
+ * pendiente en `faltan`).
+ */
+export function piezasFallaParaGuardar(
+  itemIds: number[],
+  clasificacion: Record<number, Clasificacion | null>,
+  itemPiezas: Record<number, number[]>,
+  fallas: FallasPorItem
+): { lista: PiezaFallaGuardar[]; faltan: number[] } {
+  const lista: PiezaFallaGuardar[] = [];
+  const faltan: number[] = [];
+  for (const itemId of itemIds) {
+    if (clasificacion[itemId] !== "falla") continue;
+    const piezas = itemPiezas[itemId] ?? [];
+    if (piezas.length === 0) continue;
+    const marcadas = Object.entries(fallas[itemId] ?? {}).filter(([p]) => piezas.includes(Number(p)));
+    if (marcadas.length === 0 && piezas.length === 1) {
+      lista.push({ itemId, piezaId: piezas[0], observacion: null, foto: null });
+      continue;
+    }
+    if (marcadas.length === 0) {
+      faltan.push(itemId);
+      continue;
+    }
+    for (const [p, d] of marcadas) {
+      lista.push({ itemId, piezaId: Number(p), observacion: d.observacion.trim() || null, foto: d.foto });
+    }
+  }
+  return { lista, faltan };
+}

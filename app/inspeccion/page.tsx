@@ -14,6 +14,13 @@ import {
   Search,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
+import PanelPlanoInspeccion from "@/app/components/despiece/PanelPlanoInspeccion";
+import SelectorPiezasFalla from "@/app/components/despiece/SelectorPiezasFalla";
+import ResumenEquipo, { type FallaResumen } from "@/app/components/despiece/ResumenEquipo";
+import { useInspeccionGuiada } from "@/app/components/despiece/useInspeccionGuiada";
+import { desplazarSuave, useMedia } from "@/app/components/despiece/useMedia";
+import type { EstadoPieza } from "@/lib/despiece";
+import { VALOR_NA } from "@/lib/respuestas";
 
 type ChecklistItem = {
   id: number;
@@ -29,6 +36,7 @@ type Equipo = {
   id: number;
   codigo: string;
   serie: string | null;
+  modeloId: number;
   modelo: { nombre: string };
   descripcion: string | null;
   orden: number;
@@ -113,6 +121,27 @@ export default function InspeccionPage() {
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [mensajeError, setMensajeError] = useState("");
+
+  // Inspección guiada sobre el despiece del modelo (si tiene plano)
+  const filaRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const [fallasGuardadas, setFallasGuardadas] = useState<{
+    equipoId: number;
+    lista: { itemId: number; piezaId: number; observacion: string | null; foto: string | null }[];
+  } | null>(null);
+  const [resumen, setResumen] = useState<{
+    codigo: string;
+    estados: Map<number, EstadoPieza>;
+    fallas: FallaResumen[];
+    esUltimo: boolean;
+  } | null>(null);
+  const escritorio = useMedia("(min-width: 1024px)");
+  const guiada = useInspeccionGuiada({
+    equipo: equipos[equipoActualIdx],
+    checklist,
+    respuestas,
+    fallasGuardadas,
+    onIrA: (itemId) => desplazarSuave(filaRefs.current[itemId]),
+  });
 
   // Carga inicial
   useEffect(() => {
@@ -219,6 +248,7 @@ export default function InspeccionPage() {
         const res = await fetch(`/api/inspecciones?jornadaId=${jornada.id}&equipoId=${equipoId}`);
         const data = await res.json();
 
+        setFallasGuardadas({ equipoId, lista: data?.piezasFalla ?? [] });
         if (data) {
           setObservacionEquipo(data.observacion || "");
           const mapaRespuestas: Record<number, RespuestaForm> = {};
@@ -289,6 +319,13 @@ export default function InspeccionPage() {
       return;
     }
 
+    // Ítems en falla que revisan varias piezas: hay que marcar cuál falló
+    const piezasFalla = guiada.prepararGuardado();
+    if (piezasFalla === null) {
+      setMensajeError("Marca qué pieza falló en los ítems resaltados en rojo.");
+      return;
+    }
+
     setGuardando(true);
     setMensajeError("");
 
@@ -303,6 +340,7 @@ export default function InspeccionPage() {
           estado: respuestas[item.id]?.estado || "",
           observacion: respuestas[item.id]?.observacion || null,
         })),
+        piezasFalla,
       };
 
       const res = await fetch("/api/inspecciones", {
@@ -322,15 +360,31 @@ export default function InspeccionPage() {
         return next;
       });
 
-      if (equipoActualIdx < equipos.length - 1) {
-        setEquipoActualIdx((idx) => idx + 1);
+      // Con plano: primero el resumen coloreado del equipo
+      if (guiada.despiece) {
+        setResumen({
+          codigo: equipos[equipoActualIdx].codigo,
+          estados: guiada.estados,
+          fallas: guiada.resumenFallas(piezasFalla),
+          esUltimo: equipoActualIdx >= equipos.length - 1,
+        });
+        topRef.current?.scrollIntoView({ behavior: "smooth" });
       } else {
-        setPaso("cierre");
+        avanzarEquipo();
       }
     } catch (err) {
       setMensajeError(err instanceof Error ? err.message : "Error al guardar");
     } finally {
       setGuardando(false);
+    }
+  };
+
+  const avanzarEquipo = () => {
+    setResumen(null);
+    if (equipoActualIdx < equipos.length - 1) {
+      setEquipoActualIdx((idx) => idx + 1);
+    } else {
+      setPaso("cierre");
     }
   };
 
@@ -374,6 +428,7 @@ export default function InspeccionPage() {
   };
 
   const handleRespuesta = (itemId: number, valor: string) => {
+    guiada.alResponder(itemId, respuestas[itemId]?.estado === valor ? "" : valor);
     setRespuestas((prev) => {
       const current = prev[itemId];
       const nuevoEstado = current?.estado === valor ? "" : valor;
@@ -409,7 +464,12 @@ export default function InspeccionPage() {
   }
 
   return (
-    <div ref={topRef} className="space-y-4 max-w-6xl mx-auto px-2 md:px-4 text-gray-900">
+    <div
+      ref={topRef}
+      className={`w-full space-y-4 mx-auto px-2 md:px-4 text-gray-900 ${
+        paso === "inspeccionando" && guiada.despiece ? "max-w-[1440px]" : "max-w-6xl"
+      }`}
+    >
       {mensajeError && (
         <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
           {mensajeError}
@@ -483,9 +543,53 @@ export default function InspeccionPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 items-start">
-            
+          <div
+            className={`grid grid-cols-1 gap-4 items-start ${
+              guiada.despiece ? "lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" : "lg:grid-cols-4"
+            }`}
+          >
+            {/* Con plano: ficha compacta + plano (columna fija en escritorio, arriba y plegable en tablet) */}
+            {guiada.despiece && (
+              <div className={escritorio ? "sticky top-4 h-[calc(100dvh-12rem)] min-h-[480px]" : "sticky top-0 z-20 -mx-2 px-2 pt-1 bg-gray-50/95 backdrop-blur"}>
+                <PanelPlanoInspeccion
+                  despiece={guiada.despiece}
+                  estados={resumen ? resumen.estados : guiada.estados}
+                  resaltadas={resumen ? [] : guiada.resaltadas}
+                  enfoque={resumen ? null : guiada.enfoque}
+                  onMarcadorClick={resumen ? undefined : guiada.alTocarMarcador}
+                  modo={escritorio ? "lateral" : "superior"}
+                  className={escritorio ? "h-full" : ""}
+                  encabezado={
+                    <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                      <div className="min-w-0">
+                        <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">Inspeccionando</span>
+                        <div className="flex items-baseline gap-2 flex-wrap">
+                          <h3 className="text-xl font-black text-brand-600 tracking-tight">{equipos[equipoActualIdx].codigo}</h3>
+                          <span className="text-sm font-semibold text-gray-700">{equipos[equipoActualIdx].modelo.nombre}</span>
+                          {equipos[equipoActualIdx].serie && (
+                            <span className="text-xs text-gray-500">Serie {equipos[equipoActualIdx].serie}</span>
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTerminoBusqueda("");
+                          setMostrarBuscador(true);
+                        }}
+                        className="p-1.5 hover:bg-gray-100 border border-gray-200 text-gray-400 hover:text-brand-600 rounded-lg transition-colors shrink-0"
+                        title="Buscar equipo"
+                      >
+                        <Search size={18} />
+                      </button>
+                    </div>
+                  }
+                />
+              </div>
+            )}
+
              {/* Ficha Lateral del Equipo */}
+            {!guiada.despiece && (
             <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm space-y-3 lg:col-span-1">
               <div className="flex items-center justify-between">
                 <div>
@@ -528,9 +632,23 @@ export default function InspeccionPage() {
                 </div>
               )}
             </div>
+            )}
+
+            {/* Resumen coloreado del equipo recién guardado */}
+            {resumen && guiada.despiece && (
+              <ResumenEquipo
+                codigo={resumen.codigo}
+                despiece={guiada.despiece}
+                fallas={resumen.fallas}
+                esUltimo={resumen.esUltimo}
+                onContinuar={avanzarEquipo}
+                onCorregir={() => setResumen(null)}
+              />
+            )}
 
             {/* Checklist de 1 Columna, Altura Ajustada (Fila única y limpia) */}
-            <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden lg:col-span-3 p-4 md:p-5 space-y-4">
+            {!resumen && (
+            <div className={`bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden p-4 md:p-5 space-y-4 ${guiada.despiece ? "" : "lg:col-span-3"}`}>
               
               {checklist.length === 0 ? (
                 <p className="text-xs text-gray-400 italic text-center py-4">
@@ -541,12 +659,27 @@ export default function InspeccionPage() {
                   {checklist.map((item, index) => {
                     const resp = respuestas[item.id];
                     const activeVal = resp?.estado || "";
+                    const piezasItem = guiada.piezasDeItem(item.id);
+                    const actual = Boolean(guiada.despiece) && guiada.itemActual === item.id;
+                    const faltaPieza = guiada.faltan.includes(item.id);
+                    const enFalla = guiada.clasificacion[item.id] === "falla";
 
                     return (
                       <div
                         key={item.id}
-                        className="flex flex-col md:flex-row md:items-center justify-between p-2 px-3 rounded-xl border border-gray-100 hover:bg-gray-50/50 transition-colors gap-3"
+                        ref={(el) => {
+                          filaRefs.current[item.id] = el;
+                        }}
+                        onClick={() => guiada.elegirItem(item.id)}
+                        className={`rounded-xl border transition-colors scroll-mt-24 ${
+                          faltaPieza
+                            ? "border-red-300 ring-2 ring-red-100"
+                            : actual
+                              ? "border-brand-300 bg-brand-50/40 ring-2 ring-brand-100"
+                              : "border-gray-100 hover:bg-gray-50/50"
+                        }`}
                       >
+                      <div className="flex flex-col md:flex-row md:items-center justify-between p-2 px-3 gap-3">
                         {/* Pregunta */}
                         <div className="min-w-0 flex items-start gap-2 flex-1 pr-4">
                           <span className="text-xs font-bold text-brand-600 bg-brand-50 w-6 h-6 rounded-md flex items-center justify-center border border-brand-100 shrink-0 mt-0.5">
@@ -559,6 +692,32 @@ export default function InspeccionPage() {
                             </span>
                             {item.descripcion && (
                               <p className="text-sm text-gray-400 font-medium mt-0.5">{item.descripcion}</p>
+                            )}
+                            {guiada.despiece && piezasItem.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1 mt-1">
+                                {piezasItem.map((p) => {
+                                  const est = guiada.estados.get(p.id) ?? "pendiente";
+                                  return (
+                                    <span
+                                      key={p.id}
+                                      title={p.nombre}
+                                      className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums ${
+                                        est === "falla"
+                                          ? "bg-red-600 text-white"
+                                          : est === "ok"
+                                            ? "bg-green-600 text-white"
+                                            : est === "na"
+                                              ? "bg-graphite-400 text-white"
+                                              : est === "porDefinir"
+                                                ? "bg-white text-red-700 outline-1 outline-dashed outline-red-600"
+                                                : "bg-gray-100 text-gray-600"
+                                      }`}
+                                    >
+                                      {p.itemNumero ?? "•"}
+                                    </span>
+                                  );
+                                })}
+                              </div>
                             )}
                           </div>
                         </div>
@@ -652,6 +811,22 @@ export default function InspeccionPage() {
                             />
                           )}
 
+                          {/* No aplica: pinta sus piezas de gris y no cuenta como falla */}
+                          {item.tipo !== "text" && (
+                            <button
+                              type="button"
+                              onClick={() => handleRespuesta(item.id, VALOR_NA)}
+                              title="No aplica"
+                              className={`px-2.5 py-1.5 rounded-lg text-[13px] font-bold border transition-all shrink-0 ${
+                                activeVal === VALOR_NA
+                                  ? "bg-graphite-400 border-graphite-400 text-white"
+                                  : "bg-white border-gray-200 text-gray-500 hover:bg-gray-50"
+                              }`}
+                            >
+                              N/A
+                            </button>
+                          )}
+
                           {/* Campo de notas individuales para respuestas no de texto */}
                           {item.tipo !== "text" && (
                             <textarea
@@ -663,6 +838,17 @@ export default function InspeccionPage() {
                             />
                           )}
                         </div>
+                      </div>
+                      {enFalla && piezasItem.length > 0 && (
+                        <div className="px-3 pb-2.5">
+                          <SelectorPiezasFalla
+                            piezas={piezasItem}
+                            marcadas={guiada.fallas[item.id] ?? {}}
+                            onCambio={(m) => guiada.cambiarFallas(item.id, m)}
+                            pendiente={faltaPieza}
+                          />
+                        </div>
+                      )}
                       </div>
                     );
                   })}
@@ -686,7 +872,10 @@ export default function InspeccionPage() {
                 <button
                   type="button"
                   disabled={equipoActualIdx === 0}
-                  onClick={() => setEquipoActualIdx((idx) => Math.max(0, idx - 1))}
+                  onClick={() => {
+                    setResumen(null);
+                    setEquipoActualIdx((idx) => Math.max(0, idx - 1));
+                  }}
                   className="flex items-center gap-1 px-3.5 py-1.5 border border-gray-200 text-gray-600 rounded-lg text-xs font-semibold hover:bg-gray-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <ChevronLeft size={14} />
@@ -704,6 +893,7 @@ export default function InspeccionPage() {
                 </button>
               </div>
             </div>
+            )}
           </div>
         </div>
       )}
@@ -828,6 +1018,7 @@ export default function InspeccionPage() {
                     <button
                       key={c.id}
                       onClick={() => {
+                        setResumen(null);
                         setEquipoActualIdx(i);
                         setMostrarBuscador(false);
                       }}

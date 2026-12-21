@@ -46,6 +46,8 @@ const ESTILO_ESTADO: Record<EstadoPieza, string> = {
   porDefinir: "bg-white text-red-700 outline-2 outline-dashed outline-offset-1 outline-red-600",
 };
 
+const ESTILO_NEUTRO = "bg-white/90 text-graphite-700 ring-1 ring-graphite-400";
+
 const ETIQUETA_ESTADO: Record<EstadoPieza, string> = {
   pendiente: "pendiente",
   ok: "OK",
@@ -217,7 +219,8 @@ export default function PlanoDespiece({
       {plano.marcadores.map((m, indice) => {
         const pieza = piezas.get(m.piezaId);
         if (!pieza) return null;
-        const estado = estados?.get(m.piezaId) ?? "pendiente";
+        // Con estados, una pieza que ningún ítem revisa queda neutra
+        const estado: EstadoPieza | null = estados ? estados.get(m.piezaId) ?? null : "pendiente";
         const resaltada = resaltadas.includes(m.piezaId);
         const activo = marcadorActivo === indice;
         const pos = arrastre?.indice === indice ? arrastre : m;
@@ -227,8 +230,8 @@ export default function PlanoDespiece({
             key={m.id ?? `n${indice}`}
             type="button"
             data-pieza={m.piezaId}
-            title={`${etiquetaPieza(pieza)} — ${pieza.codigoParte || "sin número de parte"} (${ETIQUETA_ESTADO[estado]})`}
-            aria-label={`Pieza ${etiquetaPieza(pieza)}, ${ETIQUETA_ESTADO[estado]}`}
+            title={`${etiquetaPieza(pieza)} — ${pieza.codigoParte || "sin número de parte"}${estado ? ` (${ETIQUETA_ESTADO[estado]})` : ""}`}
+            aria-label={`Pieza ${etiquetaPieza(pieza)}${estado ? `, ${ETIQUETA_ESTADO[estado]}` : ""}`}
             onClick={(e) => {
               e.stopPropagation();
               if (arrastroRef.current) {
@@ -250,7 +253,7 @@ export default function PlanoDespiece({
                   <span className="absolute inline-flex h-9 w-9 rounded-full bg-brand-400/50 motion-safe:animate-ping" />
                 )}
                 <span
-                  className={`relative flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[11px] font-bold leading-none tabular-nums transition-[background-color,box-shadow,transform] duration-200 ${ESTILO_ESTADO[estado]} ${resaltada ? "scale-125 ring-4 !ring-brand-400" : ""} ${activo ? "scale-125 ring-4 !ring-brand-500" : ""}`}
+                  className={`relative flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[11px] font-bold leading-none tabular-nums transition-[background-color,box-shadow,transform] duration-200 ${estado ? ESTILO_ESTADO[estado] : ESTILO_NEUTRO} ${resaltada ? "scale-125 ring-4 !ring-brand-400" : ""} ${activo ? "scale-125 ring-4 !ring-brand-500" : ""}`}
                 >
                   {numero}
                 </span>
