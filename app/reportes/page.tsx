@@ -21,6 +21,7 @@ import { esFalla } from "@/lib/respuestas";
 import PiezasFallaReporte, { type PiezaFallaReporte } from "@/app/components/despiece/PiezasFallaReporte";
 import { DetalleCancelacion, EstadoJornada, MarcaIncompleta } from "@/app/components/jornada/EstadoJornada";
 
+import Dialogo, { CuerpoDialogo, PieDialogo } from "@/app/components/Dialogo";
 type Ubicacion = {
   id: number;
   nombre: string;
@@ -408,37 +409,24 @@ export default function ReportesPage() {
 
       {/* MODAL DETALLADO DE INSPECCIÓN */}
       {jornadaSeleccionada && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6">
-          {/* Fondo oscuro */}
-          <div className="absolute inset-0 bg-black/50" onClick={() => setJornadaSeleccionada(null)} />
-          
-          {/* Modal Central */}
-          <div id="modal-detalle-reporte" className="relative w-full max-w-4xl max-h-[90vh] bg-white rounded-2xl shadow-2xl flex flex-col z-10 overflow-hidden animate-in fade-in zoom-in duration-200">
-            {/* Header del Panel */}
-            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50 no-print">
-              <div>
-                <span className="text-[10px] font-bold text-brand-600 bg-brand-50 border border-brand-100 px-2 py-0.5 rounded-md uppercase tracking-wider">
-                  Reporte de Recorrido
-                </span>
-                <h3 className="text-lg font-black text-gray-900 mt-1">
-                  Detalle Jornada #{jornadaSeleccionada.id}
-                </h3>
-              </div>
-              <div className="flex items-center gap-3">
-                {/* Como el Excel: solo las inspecciones completas */}
-                <Impresion jornada={jornadaSeleccionada} detalles={detallesInspecciones.filter((d) => d.completa)} />
-                <button
-                  onClick={() => setJornadaSeleccionada(null)}
-                  className="p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 rounded-full transition-all"
-                >
-                  <X size={20} />
-                </button>
-              </div>
-            </div>
+        <Dialogo
+          ancho="4xl"
+          titulo={
+            <>
+              <span className="block w-fit text-[10px] font-bold text-brand-600 bg-brand-50 border border-brand-100 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                Reporte de Recorrido
+              </span>
+              <span className="mt-1 block">Detalle Jornada #{jornadaSeleccionada.id}</span>
+            </>
+          }
+          onCerrar={() => setJornadaSeleccionada(null)}
+          acciones={
+            // Como el Excel: solo las inspecciones completas
+            <Impresion jornada={jornadaSeleccionada} detalles={detallesInspecciones.filter((d) => d.completa)} />
+          }
+        >
+            <CuerpoDialogo className="px-4 pb-6 sm:px-6 space-y-6">
 
-            {/* Contenido del Panel */}
-            <div className="flex-1 overflow-y-auto px-6 pb-6 space-y-6">
-              
               {/* Tarjeta de Resumen de Jornada */}
               <div className="bg-gray-50 rounded-2xl p-4 border border-gray-100 space-y-3 mt-6">
                 <div className="grid grid-cols-2 md:grid-cols-12 gap-3">
@@ -576,19 +564,17 @@ export default function ReportesPage() {
                   </div>
                 )}
               </div>
-            </div>
+            </CuerpoDialogo>
 
-            {/* Footer del Panel */}
-            <div className="p-4 border-t border-gray-100 bg-gray-50 flex justify-end">
+            <PieDialogo>
               <button
                 onClick={() => setJornadaSeleccionada(null)}
                 className="px-5 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-xl text-xs font-bold transition-all shadow-sm"
               >
                 Cerrar Reporte
               </button>
-            </div>
-          </div>
-        </div>
+            </PieDialogo>
+        </Dialogo>
       )}
     </div>
   );

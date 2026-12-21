@@ -10,10 +10,10 @@ import {
   Eye,
   Pencil,
   Trash2,
-  X,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 
+import Dialogo, { CuerpoDialogo, PieDialogo } from "@/app/components/Dialogo";
 // Definimos los tipos de datos para las ubicaciones y el formulario
 type Ubicacion = {
   id: number;
@@ -417,30 +417,14 @@ export default function UbicacionesPage() {
 
         {/* Modal con el detalle completo */}
         {mostrarDetalle && seleccionada && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center">
-            <div
-              className="absolute inset-0 bg-black/40"
-              onClick={() => setMostrarDetalle(false)}
-            />
-            <div className="relative bg-white rounded-2xl shadow-lg w-full max-w-2xl mx-4 p-6 z-10">
-              <div className="flex items-start justify-between gap-4 pb-4 border-b border-gray-100">
-                <div>
-                  <h2 className="text-xl font-bold text-gray-900">
-                    Detalle de Ubicación
-                  </h2>
-                  <p className="text-sm text-gray-500 mt-1">
-                    Información detallada del registro.
-                  </p>
-                </div>
-                <button
-                  onClick={() => setMostrarDetalle(false)}
-                  className="p-2 rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Dialogo
+            ancho="2xl"
+            titulo="Detalle de Ubicación"
+            descripcion="Información detallada del registro."
+            onCerrar={() => setMostrarDetalle(false)}
+          >
+            <CuerpoDialogo>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <div className="text-xs text-gray-400 uppercase font-semibold">
                     ID
@@ -482,8 +466,8 @@ export default function UbicacionesPage() {
                   </div>
                 </div>
               </div>
-
-              <div className="mt-6 pt-4 border-t border-gray-100 flex justify-end gap-2">
+            </CuerpoDialogo>
+            <PieDialogo>
                 {puedeGestionar && (
                   <button
                     onClick={() => {
@@ -501,41 +485,21 @@ export default function UbicacionesPage() {
                 >
                   Cerrar
                 </button>
-              </div>
-            </div>
-          </div>
+            </PieDialogo>
+          </Dialogo>
         )}
 
         {/* Modal para crear o editar */}
         {mostrarFormulario && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center">
-            <div
-              className="absolute inset-0 bg-black/40"
-              onClick={() => setMostrarFormulario(false)}
-            />
-            <form
-              onSubmit={guardarUbicacion}
-              className="relative bg-white rounded-2xl shadow-lg w-full max-w-xl mx-4 p-6 z-10"
-            >
-              <div className="flex items-start justify-between gap-4 pb-4 border-b border-gray-100">
-                <div>
-                  <h2 className="text-xl font-bold text-gray-900">
-                    {editando ? "Editar Ubicación" : "Nueva Ubicación"}
-                  </h2>
-                  <p className="text-sm text-gray-500 mt-1">
-                    Completa los datos para guardar la ubicación.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setMostrarFormulario(false)}
-                  className="p-2 rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              <div className="mt-4 grid grid-cols-1 gap-4">
+          <Dialogo
+            ancho="xl"
+            titulo={editando ? "Editar Ubicación" : "Nueva Ubicación"}
+            descripcion="Completa los datos para guardar la ubicación."
+            onCerrar={() => setMostrarFormulario(false)}
+            onSubmit={guardarUbicacion}
+          >
+            <CuerpoDialogo>
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">
                     Nombre
@@ -589,8 +553,8 @@ export default function UbicacionesPage() {
                   </div>
                 )}
               </div>
-
-              <div className="mt-6 pt-4 border-t border-gray-100 flex justify-end gap-2">
+            </CuerpoDialogo>
+            <PieDialogo>
                 <button
                   type="button"
                   onClick={() => setMostrarFormulario(false)}
@@ -609,9 +573,8 @@ export default function UbicacionesPage() {
                     ? "Actualizar"
                     : "Guardar"}
                 </button>
-              </div>
-            </form>
-          </div>
+            </PieDialogo>
+          </Dialogo>
         )}
 
         {/* Paginación */}

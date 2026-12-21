@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ClipboardCheck, Pencil, Plus, Shapes, Trash2, Workflow, X } from "lucide-react";
+import { ClipboardCheck, Pencil, Plus, Shapes, Trash2, Workflow } from "lucide-react";
 import { ICONOS_EQUIPO, IconoTipoEquipo } from "@/lib/iconos-equipo";
 
+import Dialogo, { CuerpoDialogo, PieDialogo } from "@/app/components/Dialogo";
 type Modelo = {
   id: number;
   nombre: string;
@@ -353,26 +354,13 @@ export default function TiposEquipoPage() {
 
       {/* Formulario de tipo */}
       {formTipo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setFormTipo(null)} />
-          <form
-            onSubmit={guardarTipo}
-            className="relative bg-white rounded-2xl shadow-lg w-full max-w-lg mx-4 p-6 z-10"
-          >
-            <div className="flex items-start justify-between gap-4 pb-4 border-b border-gray-100">
-              <h2 className="text-xl font-bold text-gray-900">
-                {formTipo.id ? "Editar tipo de equipo" : "Nuevo tipo de equipo"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setFormTipo(null)}
-                className="p-2 rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
-                aria-label="Cerrar"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
+        <Dialogo
+          ancho="lg"
+          titulo={formTipo.id ? "Editar tipo de equipo" : "Nuevo tipo de equipo"}
+          onCerrar={() => setFormTipo(null)}
+          onSubmit={guardarTipo}
+        >
+          <CuerpoDialogo>
             {errorForm && (
               <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                 {errorForm}
@@ -441,8 +429,8 @@ export default function TiposEquipoPage() {
                 Activo (aparece al crear equipos y en los filtros)
               </label>
             </div>
-
-            <div className="mt-6 pt-4 border-t border-gray-100 flex justify-end gap-2">
+          </CuerpoDialogo>
+          <PieDialogo>
               <button
                 type="button"
                 onClick={() => setFormTipo(null)}
@@ -457,36 +445,19 @@ export default function TiposEquipoPage() {
               >
                 {guardando ? "Guardando..." : "Guardar"}
               </button>
-            </div>
-          </form>
-        </div>
+          </PieDialogo>
+        </Dialogo>
       )}
 
       {/* Formulario de modelo */}
       {formModelo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setFormModelo(null)} />
-          <form
-            onSubmit={guardarModelo}
-            className="relative bg-white rounded-2xl shadow-lg w-full max-w-md mx-4 p-6 z-10"
-          >
-            <div className="flex items-start justify-between gap-4 pb-4 border-b border-gray-100">
-              <div>
-                <h2 className="text-xl font-bold text-gray-900">
-                  {formModelo.id ? "Editar modelo" : "Nuevo modelo"}
-                </h2>
-                <p className="text-sm text-gray-500 mt-1">Tipo: {tipoDelModelo?.nombre}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setFormModelo(null)}
-                className="p-2 rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
-                aria-label="Cerrar"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
+        <Dialogo
+          titulo={formModelo.id ? "Editar modelo" : "Nuevo modelo"}
+          descripcion={<>Tipo: {tipoDelModelo?.nombre}</>}
+          onCerrar={() => setFormModelo(null)}
+          onSubmit={guardarModelo}
+        >
+          <CuerpoDialogo>
             {errorForm && (
               <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                 {errorForm}
@@ -530,8 +501,8 @@ export default function TiposEquipoPage() {
                 Activo (aparece al crear equipos)
               </label>
             </div>
-
-            <div className="mt-6 pt-4 border-t border-gray-100 flex justify-end gap-2">
+          </CuerpoDialogo>
+          <PieDialogo>
               <button
                 type="button"
                 onClick={() => setFormModelo(null)}
@@ -546,9 +517,8 @@ export default function TiposEquipoPage() {
               >
                 {guardando ? "Guardando..." : "Guardar"}
               </button>
-            </div>
-          </form>
-        </div>
+          </PieDialogo>
+        </Dialogo>
       )}
     </div>
   );

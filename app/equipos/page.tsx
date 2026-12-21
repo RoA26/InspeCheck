@@ -12,11 +12,11 @@ import {
   Pencil,
   Trash2,
   Wrench,
-  X,
   Shapes,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import HojaVida from "@/app/components/equipo/hojaVida";
+import Dialogo, { CuerpoDialogo, PieDialogo } from "@/app/components/Dialogo";
 
 type ModelOption = {
   id: number;
@@ -663,30 +663,14 @@ export default function EquiposPage() {
 
         {/* Modal con el detalle completo */}
         {mostrarDetalle && seleccionado && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center">
-            <div
-              className="absolute inset-0 bg-black/40"
-              onClick={() => setMostrarDetalle(false)}
-            />
-            <div className="relative bg-white rounded-2xl shadow-lg w-full max-w-2xl mx-4 p-6 z-10">
-              <div className="flex items-start justify-between gap-4 pb-4 border-b border-gray-100">
-                <div>
-                  <h2 className="text-xl font-bold text-gray-900">
-                    Detalle de Equipo
-                  </h2>
-                  <p className="text-sm text-gray-500 mt-1">
-                    Información detallada del equipo registrado.
-                  </p>
-                </div>
-                <button
-                  onClick={() => setMostrarDetalle(false)}
-                  className="p-2 rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Dialogo
+            ancho="2xl"
+            titulo="Detalle de Equipo"
+            descripcion="Información detallada del equipo registrado."
+            onCerrar={() => setMostrarDetalle(false)}
+          >
+            <CuerpoDialogo>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <div className="text-xs text-gray-400 uppercase font-semibold">
                     Código de Equipo
@@ -773,7 +757,8 @@ export default function EquiposPage() {
                 )}
               </div>
 
-              <div className="mt-6 pt-4 border-t border-gray-100 flex justify-end gap-2">
+            </CuerpoDialogo>
+            <PieDialogo>
                 <button
                   onClick={() => {
                     setMostrarHojaVida(true);
@@ -799,9 +784,8 @@ export default function EquiposPage() {
                 >
                   Cerrar
                 </button>
-              </div>
-            </div>
-          </div>
+            </PieDialogo>
+          </Dialogo>
         )}
 
         {/* Modal con la Hoja de Vida */}
@@ -815,36 +799,20 @@ export default function EquiposPage() {
 
         {/* Modal para crear o editar */}
         {mostrarFormulario && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center">
-            <div
-              className="absolute inset-0 bg-black/40"
-              onClick={() => setMostrarFormulario(false)}
-            />
-            <form
-              onSubmit={guardarEquipo}
-              className="relative bg-white rounded-2xl shadow-lg w-full max-w-xl mx-4 p-6 z-10"
-            >
-              <div className="flex items-start justify-between gap-4 pb-4 border-b border-gray-100">
-                <div>
-                  <h2 className="text-xl font-bold text-gray-900">
-                    {editando ? "Editar Equipo" : "Nuevo Equipo"}
-                  </h2>
-                  <p className="text-sm text-gray-500 mt-1">
-                    {editando && role !== "admin"
-                      ? "Puedes editar el estado y la descripción de este equipo."
-                      : "Completa los datos del equipo."}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setMostrarFormulario(false)}
-                  className="p-2 rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Dialogo
+            ancho="xl"
+            titulo={editando ? "Editar Equipo" : "Nuevo Equipo"}
+            descripcion={
+              editando && role !== "admin"
+                ? "Puedes editar el estado y la descripción de este equipo."
+                : "Completa los datos del equipo."
+            }
+            onCerrar={() => setMostrarFormulario(false)}
+            onSubmit={guardarEquipo}
+            bloqueado={guardando}
+          >
+            <CuerpoDialogo>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">
                     Código del Equipo
@@ -1030,7 +998,8 @@ export default function EquiposPage() {
                 </div>
               </div>
 
-              <div className="mt-6 pt-4 border-t border-gray-100 flex justify-end gap-2">
+            </CuerpoDialogo>
+            <PieDialogo>
                 <button
                   type="button"
                   onClick={() => setMostrarFormulario(false)}
@@ -1049,9 +1018,8 @@ export default function EquiposPage() {
                     ? "Actualizar"
                     : "Guardar"}
                 </button>
-              </div>
-            </form>
-          </div>
+            </PieDialogo>
+          </Dialogo>
         )}
 
         {/* Paginación */}
@@ -1133,40 +1101,22 @@ export default function EquiposPage() {
 
       {/* Modal secundario para creación rápida de modelos */}
       {mostrarFormModelo && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center">
-          <div
-            className="absolute inset-0 bg-black/50"
-            onClick={() => setMostrarFormModelo(false)}
-          />
-          <form
-            onSubmit={guardarNuevoModelo}
-            className="relative bg-white rounded-2xl shadow-xl w-full max-w-md mx-4 p-6 z-10 border border-gray-100"
-          >
-            <div className="flex items-start justify-between gap-4 pb-4 border-b border-gray-100">
-              <div>
-                <h3 className="text-lg font-bold text-gray-900">
-                  Nuevo Modelo de Equipo
-                </h3>
-                <p className="text-xs text-gray-500 mt-1">
-                  Se agregará al tipo {nombreTipoFormulario}.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMostrarFormModelo(false)}
-                className="p-2 rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
+        <Dialogo
+          encima
+          titulo="Nuevo Modelo de Equipo"
+          descripcion={`Se agregará al tipo ${nombreTipoFormulario}.`}
+          onCerrar={() => setMostrarFormModelo(false)}
+          onSubmit={guardarNuevoModelo}
+          bloqueado={creandoModelo}
+        >
+          <CuerpoDialogo>
             {errorModelo && (
-              <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
                 {errorModelo}
               </div>
             )}
 
-            <div className="mt-4 space-y-3">
+            <div className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">
                   Nombre
@@ -1192,7 +1142,8 @@ export default function EquiposPage() {
               </div>
             </div>
 
-            <div className="mt-6 pt-4 border-t border-gray-100 flex justify-end gap-2">
+          </CuerpoDialogo>
+          <PieDialogo>
               <button
                 type="button"
                 onClick={() => setMostrarFormModelo(false)}
@@ -1207,9 +1158,8 @@ export default function EquiposPage() {
               >
                 {creandoModelo ? "Guardando..." : "Guardar Modelo"}
               </button>
-            </div>
-          </form>
-        </div>
+          </PieDialogo>
+        </Dialogo>
       )}
     </div>
   );

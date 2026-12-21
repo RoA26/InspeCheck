@@ -6,7 +6,6 @@ import {
   Search,
   Pencil,
   Trash2,
-  X,
   ArrowUp,
   ArrowDown,
   Info,
@@ -14,6 +13,7 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 
+import Dialogo, { CuerpoDialogo, PieDialogo } from "@/app/components/Dialogo";
 type ChecklistItem = {
   id: number;
   nombre: string;
@@ -704,31 +704,14 @@ export default function ChecklistPage() {
 
       {/* MODAL PARA CREAR O EDITAR ÍTEM */}
       {mostrarFormItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setMostrarFormItem(false)} />
-          <form
-            onSubmit={guardarItem}
-            className="relative bg-white rounded-2xl shadow-lg w-full max-w-md mx-4 p-6 z-10"
-          >
-            <div className="flex items-start justify-between gap-4 pb-4 border-b border-gray-100">
-              <div>
-                <h2 className="text-xl font-bold text-gray-900">
-                  {editandoItem ? "Editar Ítem del Checklist" : "Nuevo Ítem del Checklist"}
-                </h2>
-                <p className="text-sm text-gray-500 mt-1">
-                  Completa los datos del ítem del checklist.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMostrarFormItem(false)}
-                className="p-2 rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="mt-4 space-y-4">
+        <Dialogo
+          titulo={editandoItem ? "Editar Ítem del Checklist" : "Nuevo Ítem del Checklist"}
+          descripcion="Completa los datos del ítem del checklist."
+          onCerrar={() => setMostrarFormItem(false)}
+          onSubmit={guardarItem}
+        >
+          <CuerpoDialogo>
+            <div className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">
                   Nombre del Ítem
@@ -885,8 +868,8 @@ export default function ChecklistPage() {
                 </label>
               </div>
             </div>
-
-            <div className="mt-6 pt-4 border-t border-gray-100 flex justify-end gap-2">
+          </CuerpoDialogo>
+          <PieDialogo>
               <button
                 type="button"
                 onClick={() => setMostrarFormItem(false)}
@@ -901,9 +884,8 @@ export default function ChecklistPage() {
               >
                 {guardandoItem ? "Guardando..." : editandoItem ? "Actualizar" : "Guardar"}
               </button>
-            </div>
-          </form>
-        </div>
+          </PieDialogo>
+        </Dialogo>
       )}
     </div>
   );

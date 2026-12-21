@@ -13,10 +13,10 @@ import {
   RefreshCw,
   UserCheck,
   UserX,
-  X,
   BellRing
 } from "lucide-react";
 
+import Dialogo, { CuerpoDialogo, PieDialogo } from "@/app/components/Dialogo";
 type Usuario = {
   id: number;
   user: string;
@@ -293,20 +293,13 @@ export default function UsuarioConfigPage() {
 
       {/* MODAL CREAR USUARIO */}
       {mostrarModalCrear && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setMostrarModalCrear(false)} />
-          <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl flex flex-col z-10 overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
-              <h3 className="text-base font-extrabold text-gray-900 flex items-center gap-2">
-                <UserPlus size={18} className="text-brand-600" />
-                Registrar Nuevo Usuario
-              </h3>
-              <button onClick={() => setMostrarModalCrear(false)} className="p-1 text-gray-400 hover:bg-gray-100 rounded-full transition-all">
-                <X size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={handleCrearUsuario} className="p-6 space-y-4">
+        <Dialogo
+          icono={<UserPlus size={18} className="text-brand-600" />}
+          titulo="Registrar Nuevo Usuario"
+          onCerrar={() => setMostrarModalCrear(false)}
+          onSubmit={handleCrearUsuario}
+        >
+            <CuerpoDialogo className="px-4 py-4 sm:px-6 space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-gray-600 mb-1 uppercase tracking-wide">Usuario</label>
                 <input
@@ -344,7 +337,8 @@ export default function UsuarioConfigPage() {
                 </select>
               </div>
 
-              <div className="pt-2 flex justify-end gap-3">
+            </CuerpoDialogo>
+            <PieDialogo>
                 <button
                   type="button"
                   onClick={() => setMostrarModalCrear(false)}
@@ -358,28 +352,19 @@ export default function UsuarioConfigPage() {
                 >
                   Registrar
                 </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            </PieDialogo>
+        </Dialogo>
       )}
 
       {/* MODAL EDITAR USUARIO */}
       {mostrarModalEditar && usuarioSeleccionado && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setMostrarModalEditar(false)} />
-          <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl flex flex-col z-10 overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
-              <h3 className="text-base font-extrabold text-gray-900 flex items-center gap-2">
-                <Edit size={18} className="text-brand-600" />
-                Editar Usuario: {usuarioSeleccionado.user}
-              </h3>
-              <button onClick={() => setMostrarModalEditar(false)} className="p-1 text-gray-400 hover:bg-gray-100 rounded-full transition-all">
-                <X size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={handleEditarUsuario} className="p-6 space-y-4">
+        <Dialogo
+          icono={<Edit size={18} className="text-brand-600" />}
+          titulo={`Editar Usuario: ${usuarioSeleccionado.user}`}
+          onCerrar={() => setMostrarModalEditar(false)}
+          onSubmit={handleEditarUsuario}
+        >
+            <CuerpoDialogo className="px-4 py-4 sm:px-6 space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-gray-600 mb-1 uppercase tracking-wide">Usuario</label>
                 <input
@@ -430,7 +415,8 @@ export default function UsuarioConfigPage() {
                 </label>
               </div>
 
-              <div className="pt-2 flex justify-end gap-3">
+            </CuerpoDialogo>
+            <PieDialogo>
                 <button
                   type="button"
                   onClick={() => setMostrarModalEditar(false)}
@@ -444,10 +430,8 @@ export default function UsuarioConfigPage() {
                 >
                   Guardar Cambios
                 </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            </PieDialogo>
+        </Dialogo>
       )}
     </div>
   );
