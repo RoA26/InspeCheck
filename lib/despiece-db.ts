@@ -50,6 +50,10 @@ export async function cargarDespieceModelo(
           itemNumero: true,
           activo: true,
           itemMappings: { select: { itemId: true } },
+          codigos: {
+            select: { catalogoId: true, codigo: true, estado: true, nota: true, catalogo: { select: { nombre: true } } },
+            orderBy: { catalogo: { nombre: "asc" } },
+          },
         },
       },
       despieces: {
@@ -78,6 +82,13 @@ export async function cargarDespieceModelo(
       codigoParte: p.codigoParte,
       itemNumero: p.itemNumero,
       activo: p.activo,
+      codigos: p.codigos.map((c) => ({
+        catalogoId: c.catalogoId,
+        catalogo: c.catalogo.nombre,
+        codigo: c.codigo,
+        estado: c.estado,
+        nota: c.nota,
+      })),
     })),
     itemPiezas,
   };

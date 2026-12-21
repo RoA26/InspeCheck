@@ -14,12 +14,22 @@ export type PlanoDespiece = {
   marcadores: MarcadorPlano[];
 };
 
+export type CodigoDePieza = {
+  catalogoId: number;
+  catalogo: string;
+  codigo: string;
+  estado: "CONFIRMADO" | "REVISAR" | "DUDOSO";
+  nota: string | null;
+};
+
 export type PiezaDespiece = {
   id: number;
   nombre: string;
   codigoParte: string;
   itemNumero: number | null;
   activo: boolean;
+  // Códigos en catálogos externos (p. ej. Martin para Argos)
+  codigos?: CodigoDePieza[];
 };
 
 export type DespieceModelo = {

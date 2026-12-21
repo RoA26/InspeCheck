@@ -1,5 +1,7 @@
 import prisma from "@/lib/prisma";
-import { getUser } from "@/lib/auth";
+import { noAutorizado, type Sesion } from "@/lib/sesion";
+
+export { sesion, noAutorizado, type Sesion } from "@/lib/sesion";
 
 /** Estados de una jornada (la base los restringe con un CHECK). */
 export const ESTADO_JORNADA = {
@@ -26,20 +28,6 @@ export const JORNADA_PARA_INSPECCION = {
   ubicacion: { select: { id: true, nombre: true } },
   usuario: { select: { id: true, user: true } },
 } as const;
-
-export type Sesion = { id: number; user: string; admin: boolean };
-
-export async function sesion(): Promise<Sesion | null> {
-  const u = await getUser();
-  if (!u || typeof u !== "object") return null;
-  const { id, user, role } = u as { id?: unknown; user?: unknown; role?: unknown };
-  if (!Number.isInteger(id)) return null;
-  return { id: id as number, user: String(user ?? ""), admin: role === "admin" };
-}
-
-export function noAutorizado() {
-  return Response.json({ message: "Inicia sesión para continuar" }, { status: 401 });
-}
 
 /**
  * La jornada si la sesión puede trabajar en ella (es suya o es admin);

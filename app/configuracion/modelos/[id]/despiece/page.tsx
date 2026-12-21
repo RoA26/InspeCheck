@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import PlanoDespiece, { type PlanoDespieceHandle } from "@/app/components/despiece/PlanoDespiece";
+import { CodigosEnLista, CodigosPieza, type CatalogoBreve } from "@/app/components/codigos/CodigosPieza";
 import type { DespieceModelo, MarcadorPlano, PiezaDespiece, PlanoDespiece as Plano } from "@/lib/despiece";
 
 /**
@@ -37,6 +38,7 @@ export default function EditorDespiecePage({ params }: { params: Promise<{ id: s
 
   const [datos, setDatos] = useState<DespieceModelo | null>(null);
   const [items, setItems] = useState<ItemChecklist[]>([]);
+  const [catalogos, setCatalogos] = useState<CatalogoBreve[]>([]);
   const [error, setError] = useState("");
   const [aviso, setAviso] = useState("");
   const [version, setVersion] = useState(0);
@@ -70,11 +72,13 @@ export default function EditorDespiecePage({ params }: { params: Promise<{ id: s
         return d as DespieceModelo;
       }),
       fetch("/api/checklist-items").then((r) => (r.ok ? r.json() : [])),
+      fetch("/api/catalogos-codigos").then((r) => (r.ok ? r.json() : [])),
     ])
-      .then(([d, its]) => {
+      .then(([d, its, cats]) => {
         if (!vigente) return;
         setDatos(d);
         setItems((its as ItemChecklist[]).filter((i) => i.activo !== false));
+        setCatalogos(cats as CatalogoBreve[]);
       })
       .catch((e: Error) => vigente && setError(e.message));
     return () => {
@@ -119,6 +123,7 @@ export default function EditorDespiecePage({ params }: { params: Promise<{ id: s
     return (
       p.nombre.toLowerCase().includes(t) ||
       p.codigoParte.toLowerCase().includes(t) ||
+      (p.codigos ?? []).some((c) => c.codigo.toLowerCase().includes(t)) ||
       String(p.itemNumero ?? "") === t
     );
   });
@@ -415,7 +420,7 @@ export default function EditorDespiecePage({ params }: { params: Promise<{ id: s
       {datos && (
         <div className="grid grid-cols-1 lg:grid-cols-[340px_minmax(0,1fr)] gap-4 items-start">
           {/* Piezas */}
-          <aside className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden lg:sticky lg:top-4">
+          <aside className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto">
             <div className="p-3 border-b border-gray-100 space-y-2">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold text-gray-800">Piezas del modelo</h2>
@@ -432,7 +437,7 @@ export default function EditorDespiecePage({ params }: { params: Promise<{ id: s
                 <input
                   value={busqueda}
                   onChange={(e) => setBusqueda(e.target.value)}
-                  placeholder="Buscar por nombre, número o SKU"
+                  placeholder="Buscar por nombre, número, SKU o código"
                   className="w-full pl-8 pr-2 py-1.5 text-sm rounded-lg border border-gray-200 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
                 />
               </div>
@@ -480,7 +485,11 @@ export default function EditorDespiecePage({ params }: { params: Promise<{ id: s
               </div>
             )}
 
-            <ul className="max-h-[52vh] lg:max-h-[calc(100dvh-26rem)] overflow-y-auto divide-y divide-gray-50">
+            <ul
+              className={`max-h-[52vh] overflow-y-auto divide-y divide-gray-50 ${
+                pieza ? "lg:max-h-[30dvh]" : "lg:max-h-[calc(100dvh-26rem)]"
+              }`}
+            >
               {piezasFiltradas.length === 0 && (
                 <li className="px-4 py-6 text-center text-sm text-gray-400">
                   {datos.piezas.length === 0 ? "Este modelo aún no tiene piezas. Crea la primera." : "Ninguna pieza coincide."}
@@ -507,6 +516,7 @@ export default function EditorDespiecePage({ params }: { params: Promise<{ id: s
                       <span className="flex-1 min-w-0">
                         <span className="block text-sm font-semibold text-gray-800 leading-snug">{p.nombre}</span>
                         <span className="block text-[11px] font-mono text-gray-500 truncate">{p.codigoParte || "sin SKU"}</span>
+                        <CodigosEnLista codigos={p.codigos} />
                       </span>
                       {planoBase &&
                         (globos > 0 ? (
@@ -574,6 +584,14 @@ export default function EditorDespiecePage({ params }: { params: Promise<{ id: s
                     </button>
                   </div>
                 )}
+
+                <CodigosPieza
+                  piezaId={pieza.id}
+                  codigos={pieza.codigos ?? []}
+                  catalogos={catalogos}
+                  onCambio={() => setVersion((v) => v + 1)}
+                  onError={setError}
+                />
 
                 <div>
                   <p className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-1.5">

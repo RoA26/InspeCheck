@@ -12,7 +12,8 @@ import {
   ClipboardList,
   ClipboardCheck,
   Wrench,
-  LayoutDashboard
+  LayoutDashboard,
+  Tags
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { BRAND } from "@/lib/brand";
@@ -193,7 +194,18 @@ export const Sidebar = ({ isCollapsed, toggleSidebar }: SidebarProps) => {
                 href="/configuracion/tipos-equipo"
                 icon={<Shapes size={22} />}
                 label="Tipos de equipo"
-                active={pathname.startsWith("/configuracion")}
+                active={pathname.startsWith("/configuracion") && !pathname.startsWith("/configuracion/catalogos-codigos")}
+                isCollapsed={isCollapsed}
+              />
+            )}
+
+            {/* Códigos de piezas por cliente/proveedor: solo admin */}
+            {role === "admin" && (
+              <SidebarItem
+                href="/configuracion/catalogos-codigos"
+                icon={<Tags size={22} />}
+                label="Códigos de piezas"
+                active={pathname.startsWith("/configuracion/catalogos-codigos")}
                 isCollapsed={isCollapsed}
               />
             )}
