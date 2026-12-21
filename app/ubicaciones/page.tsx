@@ -14,12 +14,15 @@ import {
 import { useAuthStore } from "@/store/authStore";
 
 import Dialogo, { CuerpoDialogo, PieDialogo } from "@/app/components/Dialogo";
+import EquiposUbicacion from "./EquiposUbicacion";
 // Definimos los tipos de datos para las ubicaciones y el formulario
 type Ubicacion = {
   id: number;
   nombre: string;
   descripcion: string | null;
   activo: boolean;
+  // Número de equipos (todos, también los inactivos)
+  equipos?: number;
 };
 
 // Definimos los tipos de datos para el formulario de ubicaciones
@@ -327,6 +330,9 @@ export default function UbicacionesPage() {
                     </span>
                   </div>
                   <p className="mt-0.5 text-xs text-gray-500 line-clamp-2">{mostrarTexto(ub.descripcion, "Sin descripción")}</p>
+                  <p className="mt-0.5 text-[11px] font-semibold text-gray-400">
+                    {ub.equipos ?? 0} {ub.equipos === 1 ? "equipo" : "equipos"}
+                  </p>
                 </button>
                 {puedeGestionar && (
                   <div className="flex shrink-0 items-center pr-2">
@@ -366,6 +372,9 @@ export default function UbicacionesPage() {
                 <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
                   Descripción
                 </th>
+                <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right">
+                  Equipos
+                </th>
                 <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
                   Estado
                 </th>
@@ -378,13 +387,13 @@ export default function UbicacionesPage() {
             <tbody className="divide-y divide-gray-100">
               {cargando ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-gray-400">
+                  <td colSpan={6} className="px-6 py-12 text-center text-gray-400">
                     Cargando ubicaciones...
                   </td>
                 </tr>
               ) : ubicacionesPagina.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-gray-400">
+                  <td colSpan={6} className="px-6 py-12 text-center text-gray-400">
                     No se encontraron ubicaciones
                   </td>
                 </tr>
@@ -410,6 +419,9 @@ export default function UbicacionesPage() {
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-500">
                       {mostrarTexto(ub.descripcion, "Sin descripción")}
+                    </td>
+                    <td className="px-6 py-4 text-sm font-semibold text-gray-700 text-right tabular-nums">
+                      {ub.equipos ?? 0}
                     </td>
                     <td className="px-6 py-4">
                       <span
@@ -475,7 +487,7 @@ export default function UbicacionesPage() {
         {/* Modal con el detalle completo */}
         {mostrarDetalle && seleccionada && (
           <Dialogo
-            ancho="2xl"
+            ancho="4xl"
             titulo="Detalle de Ubicación"
             descripcion="Información detallada del registro."
             onCerrar={() => setMostrarDetalle(false)}
@@ -523,6 +535,9 @@ export default function UbicacionesPage() {
                   </div>
                 </div>
               </div>
+              <div className="mt-5 border-t border-gray-100 pt-4">
+                <EquiposUbicacion ubicacionId={seleccionada.id} />
+              </div>
             </CuerpoDialogo>
             <PieDialogo>
                 {puedeGestionar && (
@@ -531,14 +546,14 @@ export default function UbicacionesPage() {
                       setMostrarDetalle(false);
                       abrirEditar(seleccionada);
                     }}
-                    className="px-4 py-2 rounded-xl bg-blue-50 text-blue-700 font-semibold hover:bg-blue-100 transition-colors"
+                    className="px-4 py-2 rounded-xl bg-brand-50 text-brand-700 font-semibold hover:bg-brand-100 transition-colors"
                   >
                     Editar
                   </button>
                 )}
                 <button
                   onClick={() => setMostrarDetalle(false)}
-                  className="px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700 transition-colors"
+                  className="px-4 py-2 rounded-xl bg-brand-600 text-white font-semibold hover:bg-brand-700 transition-colors"
                 >
                   Cerrar
                 </button>

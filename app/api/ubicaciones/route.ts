@@ -4,11 +4,12 @@ import prisma from "@/lib/prisma";
 export async function GET() {
   try {
     const ubicaciones = await prisma.ubicaciones.findMany({
+      include: { _count: { select: { equipos: true } } },
       orderBy: {
         id: "asc",
       },
     });
-    return Response.json(ubicaciones);
+    return Response.json(ubicaciones.map(({ _count, ...u }) => ({ ...u, equipos: _count.equipos })));
   } catch {
     return Response.json(
       { message: "Error al listar las ubicaciones" },

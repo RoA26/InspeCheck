@@ -16,6 +16,7 @@ import {
   FileText,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
+import { claseEstadoEquipo as obtenerBadgeEstado } from "@/app/components/EstadoEquipo";
 import HojaVida from "@/app/components/equipo/hojaVida";
 import Dialogo, { CuerpoDialogo, PieDialogo } from "@/app/components/Dialogo";
 
@@ -86,20 +87,6 @@ const FORM_INICIAL: EquipoForm = {
 const mostrarTexto = (valor: string | null | undefined, fallback: string) =>
   valor?.trim() || fallback;
 
-// Devuelve clases de estilo según el estado para una etiqueta visual hermosa
-const obtenerBadgeEstado = (estado: string) => {
-  switch (estado.toLowerCase()) {
-    case "activo":
-      return "bg-green-50 text-green-700 border border-green-200";
-    case "mantenimiento":
-      return "bg-amber-50 text-amber-700 border border-amber-200";
-    case "inactivo":
-      return "bg-red-50 text-red-700 border border-red-200";
-    default:
-      return "bg-gray-50 text-gray-700 border border-gray-200";
-  }
-};
-
 const capitalizar = (texto: string) =>
   texto.charAt(0).toUpperCase() + texto.slice(1);
 
@@ -152,14 +139,21 @@ export default function EquiposPage() {
     try {
       const res = await fetch("/api/equipos?options=true");
       const data = await res.json();
+      const lista: Equipo[] = data.equipos ?? data;
+      setEquipos(lista);
       if (data.equipos) {
-        setEquipos(data.equipos);
         setModelos(data.modelos || []);
         setUbicaciones(data.ubicaciones || []);
         setTiposEquipo(data.tiposEquipo || []);
-      } else {
-        setEquipos(data);
       }
+      // Enlace directo a un equipo (?equipo=ID, p. ej. desde Ubicaciones): se abre su detalle
+      const pedido = Number(new URLSearchParams(window.location.search).get("equipo"));
+      const equipo = pedido ? lista.find((e) => e.id === pedido) : undefined;
+      if (equipo) {
+        setSeleccionado(equipo);
+        setMostrarDetalle(true);
+      }
+      if (pedido) window.history.replaceState(null, "", window.location.pathname);
     } catch {
       setMensaje("No se pudieron cargar los datos de los equipos.");
     } finally {
