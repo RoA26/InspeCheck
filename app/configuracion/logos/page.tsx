@@ -365,8 +365,8 @@ export default function LogosPage() {
           <h2 className="text-sm font-semibold text-gray-700">Así se ve en un documento</h2>
           <VistaPrevia logos={logos} />
           <p className="text-xs text-gray-500">
-            Aproximada: en las fichas PDF y en las órdenes los logos van arriba; en el Excel de la jornada, a los lados del
-            título.
+            Aproximada: en todos los documentos los logos van en una franja arriba, antes del título, y el pie lleva la
+            página, la fecha y «Generado con InspeCheck».
           </p>
         </section>
       </div>

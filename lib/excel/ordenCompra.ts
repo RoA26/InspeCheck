@@ -3,17 +3,19 @@ import { BRAND } from "@/lib/brand";
 import { ETIQUETA_ESTADO, SIN_CODIGO, requiereAviso } from "@/lib/codigos";
 import { ETIQUETA_ESTADO_ORDEN, encabezadosLineas, fechaCorta, fechaHora, type OrdenCompraJson } from "@/lib/ordenes-tipos";
 import { COLOR, bordeFino, conMarca, filaEncabezados, filaTitulo, relleno } from "@/lib/excel/estilos";
+import { filaLogos, imagenesExcel, pieDocumento } from "@/lib/excel/logos";
 
 /**
  * Excel de una orden de compra: encabezado con los datos de la orden y la
  * tabla de líneas (ítem, pieza, modelo, código del cliente, SKU Poliway,
- * cantidad). Sin precios. Mismo contenido que la versión para imprimir.
+ * cantidad). Sin precios. Mismo contenido que la versión para imprimir,
+ * con los logos arriba y el pie «Generado con InspeCheck».
  */
 
 // A ítem | B pieza | C modelo | D n.º despiece | E código cliente | F aviso | G SKU | H cantidad | I observación
 const COLUMNAS = 9;
 
-export function libroOrdenCompra(orden: OrdenCompraJson): ExcelJS.Workbook {
+export async function libroOrdenCompra(orden: OrdenCompraJson): Promise<ExcelJS.Workbook> {
   const libro = new ExcelJS.Workbook();
   libro.creator = BRAND.nombre;
   const ws = libro.addWorksheet("Orden de compra", {
@@ -24,6 +26,9 @@ export function libroOrdenCompra(orden: OrdenCompraJson): ExcelJS.Workbook {
     { width: 6 }, { width: 40 }, { width: 14 }, { width: 11 }, { width: 18 },
     { width: 11 }, { width: 24 }, { width: 10 }, { width: 34 },
   ];
+
+  const img = await imagenesExcel(libro);
+  filaLogos(ws, img, 1, COLUMNAS);
 
   const anulada = orden.estado === "ANULADA";
   filaTitulo(ws, conMarca(`ORDEN DE COMPRA ${orden.numero}${anulada ? " · ANULADA" : ""}`), COLUMNAS);
@@ -116,5 +121,7 @@ export function libroOrdenCompra(orden: OrdenCompraJson): ExcelJS.Workbook {
   total.getCell(8).font = { bold: true, size: 11 };
   total.getCell(8).alignment = { horizontal: "center" };
   total.getCell(8).border = bordeFino;
+
+  pieDocumento(ws, img, total.number + 2);
   return libro;
 }
