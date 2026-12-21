@@ -32,7 +32,9 @@ export async function GET() {
       hojaVidaRegistroItems: await prisma.hojaVidaRegistroItem.findMany(),
       hojaVidaRegistroCampos: await prisma.hojaVidaRegistroCampo.findMany(),
       hojaVidaRegistroFallas: await prisma.hojaVidaRegistroFalla.findMany(),
-      despieceCoordenadas: await prisma.despieceCoordenadas.findMany(),
+      despieces: await prisma.despiece.findMany(),
+      despieceMarcadores: await prisma.despieceMarcador.findMany(),
+      inspeccionPiezaFallas: await prisma.inspeccionPiezaFalla.findMany(),
     };
 
     return new Response(JSON.stringify(backupData, null, 2), {

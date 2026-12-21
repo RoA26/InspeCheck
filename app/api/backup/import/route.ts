@@ -20,7 +20,9 @@ export async function POST(request: Request) {
     // Iniciar una transacción para asegurar que todas las operaciones se realicen correctamente (si una falla, se revierte todo)
     await prisma.$transaction(async (tx) => {
       // 1. Eliminar todo en orden inverso de claves foráneas
-      await tx.despieceCoordenadas.deleteMany();
+      await tx.inspeccionPiezaFalla.deleteMany();
+      await tx.despieceMarcador.deleteMany();
+      await tx.despiece.deleteMany();
       await tx.checklistItemPieza.deleteMany();
       await tx.mantenimientoDetalle.deleteMany();
       await tx.mantenimientos.deleteMany();
@@ -164,14 +166,12 @@ export async function POST(request: Request) {
         }));
         await tx.checklistItemPieza.createMany({ data: mappedItemPiezas });
       }
-      if (data.despieceCoordenadas && data.despieceCoordenadas.length > 0) {
-        const mappedDespiece = data.despieceCoordenadas.map((d: any) => ({
-          ...d,
-          createdAt: d.createdAt ? new Date(d.createdAt) : new Date(),
-          updatedAt: d.updatedAt ? new Date(d.updatedAt) : new Date(),
-        }));
-        await tx.despieceCoordenadas.createMany({ data: mappedDespiece });
-      }
+      // Despiece: planos por modelo, sus globos y las piezas que fallaron en cada inspección
+      const despieces = conFechas<Prisma.DespieceCreateManyInput>(data.despieces, ["createdAt", "updatedAt"]);
+      if (despieces.length > 0) await tx.despiece.createMany({ data: despieces });
+      if (data.despieceMarcadores?.length) await tx.despieceMarcador.createMany({ data: data.despieceMarcadores });
+      const piezasFalla = conFechas<Prisma.InspeccionPiezaFallaCreateManyInput>(data.inspeccionPiezaFallas, ["createdAt"]);
+      if (piezasFalla.length > 0) await tx.inspeccionPiezaFalla.createMany({ data: piezasFalla });
 
       // 3. Resetear las secuencias de auto-incremento (SERIAL) de Postgres
       const tablesToReset = [
@@ -196,6 +196,9 @@ export async function POST(request: Request) {
         "EquipoPiezaInstalada",
         "Mantenimientos",
         "MantenimientoDetalle",
+        "Despiece",
+        "DespieceMarcador",
+        "InspeccionPiezaFalla",
       ];
 
       for (const table of tablesToReset) {
