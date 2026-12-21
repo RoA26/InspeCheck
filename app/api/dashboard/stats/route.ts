@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { esFalla } from "@/lib/respuestas";
+import { ESTADO_JORNADA, INSPECCION_VALIDA } from "@/lib/jornadas";
 
 // GET /api/dashboard/stats (opcional: ?tipoEquipoId=1 para ver un solo tipo de equipo)
 export async function GET(request: Request) {
@@ -20,6 +21,7 @@ export async function GET(request: Request) {
         fecha: {
           gte: hoy,
         },
+        estado: { not: ESTADO_JORNADA.cancelada },
       },
     });
 
@@ -43,6 +45,7 @@ export async function GET(request: Request) {
         modelo: true,
         ubicacion: true,
         inspecciones: {
+          where: INSPECCION_VALIDA,
           orderBy: { createdAt: "desc" },
           take: 1,
           include: {
@@ -138,14 +141,17 @@ export async function GET(request: Request) {
     // 5. Obtener las últimas 5 jornadas completadas o activas
     // Con filtro de tipo: solo jornadas que inspeccionaron equipos de ese tipo, contando solo esos
     const ultimasJornadasRaw = await prisma.jornadasInspeccion.findMany({
-      where: tipoEquipoId ? { inspecciones: { some: { equipo: { tipoEquipoId } } } } : undefined,
+      where: {
+        estado: { not: ESTADO_JORNADA.cancelada },
+        ...(tipoEquipoId ? { inspecciones: { some: { completa: true, equipo: { tipoEquipoId } } } } : {}),
+      },
       orderBy: { createdAt: "desc" },
       take: 5,
       include: {
         usuario: true,
         ubicacion: true,
         inspecciones: {
-          where: tipoEquipoId ? { equipo: { tipoEquipoId } } : undefined,
+          where: { completa: true, ...(tipoEquipoId ? { equipo: { tipoEquipoId } } : {}) },
           include: {
             respuestas: {
               include: {

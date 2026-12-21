@@ -1,32 +1,58 @@
 import prisma from "@/lib/prisma";
+import {
+  ESTADO_JORNADA,
+  ESTADOS_ABIERTOS,
+  JORNADA_PARA_INSPECCION,
+  fechaHoyBogota,
+  jornadaCerrada,
+  jornadaDeSesion,
+  noAutorizado,
+  sesion,
+} from "@/lib/jornadas";
+
+// Jornadas en progreso o pausadas: las propias, o las de todos si es admin
+async function jornadasAbiertas(usuarioId: number | null) {
+  const jornadas = await prisma.jornadasInspeccion.findMany({
+    where: { estado: { in: ESTADOS_ABIERTOS }, ...(usuarioId != null ? { usuarioId } : {}) },
+    include: {
+      ...JORNADA_PARA_INSPECCION,
+      equipoActual: { select: { id: true, codigo: true } },
+      _count: { select: { inspecciones: { where: { completa: true } } } },
+    },
+    orderBy: { updatedAt: "desc" },
+  });
+  // Equipos activos por ubicación: el total del recorrido
+  const totales = await prisma.equipo.groupBy({
+    by: ["ubicacionId"],
+    where: {
+      ubicacionId: { in: [...new Set(jornadas.map((j) => j.ubicacionId))] },
+      NOT: { estado: { equals: "inactivo", mode: "insensitive" } },
+    },
+    _count: { _all: true },
+  });
+  const totalPorUbicacion = new Map(totales.map((t) => [t.ubicacionId, t._count._all]));
+  return jornadas.map(({ _count, ...j }) => ({
+    ...j,
+    equiposCompletos: _count.inspecciones,
+    equiposTotal: totalPorUbicacion.get(j.ubicacionId) ?? 0,
+  }));
+}
 
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
-    const activeOnly = url.searchParams.get("active") === "true";
-    const usuarioId = url.searchParams.get("usuarioId");
 
-    if (activeOnly && usuarioId) {
-      // Buscar si el usuario tiene alguna jornada en progreso
-      const jornadaActiva = await prisma.jornadasInspeccion.findFirst({
-        where: {
-          usuarioId: Number(usuarioId),
-          estado: "en_progreso",
-        },
-        include: {
-          ubicacion: {
-            select: { id: true, nombre: true },
-          },
-        },
-      });
-
-      return Response.json(jornadaActiva || null);
+    if (url.searchParams.get("abiertas") === "1") {
+      const s = await sesion();
+      if (!s) return noAutorizado();
+      return Response.json(await jornadasAbiertas(s.admin ? null : s.id));
     }
 
-    // Listado general de jornadas finalizadas (historial)
+    // Listado general de jornadas (historial de reportes)
     const jornadas = await prisma.jornadasInspeccion.findMany({
       include: {
         usuario: { select: { user: true } },
+        canceladaPor: { select: { user: true } },
         ubicacion: { select: { nombre: true } },
         inspecciones: { select: { equipo: { select: { tipoEquipoId: true } } } },
       },
@@ -52,56 +78,38 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const s = await sesion();
+    if (!s) return noAutorizado();
     const body = await request.json();
-    const { usuarioId, ubicacionId } = body;
+    const ubicacionId = Number(body.ubicacionId);
 
-    if (!usuarioId || !ubicacionId) {
+    if (!Number.isInteger(ubicacionId)) {
       return Response.json(
-        { message: "El ID de usuario y ubicación son obligatorios" },
+        { message: "La ubicación es obligatoria" },
         { status: 400 }
       );
     }
-
-    // 1. Verificar si ya existe una jornada en progreso para este usuario
-    const existente = await prisma.jornadasInspeccion.findFirst({
-      where: {
-        usuarioId: Number(usuarioId),
-        estado: "en_progreso",
-      },
-      include: {
-        ubicacion: { select: { id: true, nombre: true } },
-      },
-    });
-
-    if (existente) {
-      // Retornar la jornada existente para que la reanude en lugar de crear otra
-      return Response.json(existente);
+    const ubicacion = await prisma.ubicaciones.findUnique({ where: { id: ubicacionId }, select: { activo: true } });
+    if (!ubicacion?.activo) {
+      return Response.json({ message: "La ubicación no existe o está inactiva" }, { status: 400 });
     }
 
-    // 2. Crear una nueva jornada
-    const jornada = await prisma.jornadasInspeccion.create({
-      data: {
-        usuarioId: Number(usuarioId),
-        ubicacionId: Number(ubicacionId),
-        fecha: (() => {
-          const formatter = new Intl.DateTimeFormat('en-US', {
-            timeZone: 'America/Bogota',
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit'
-          });
-          const parts = formatter.formatToParts(new Date());
-          const year = parts.find(p => p.type === 'year')?.value;
-          const month = parts.find(p => p.type === 'month')?.value;
-          const day = parts.find(p => p.type === 'day')?.value;
-          return new Date(`${year}-${month}-${day}T00:00:00.000Z`);
-        })(),
-        horaInicio: new Date(),
-        estado: "en_progreso",
-      },
-      include: {
-        ubicacion: { select: { id: true, nombre: true } },
-      },
+    // Una sola jornada en progreso por técnico: la que tuviera abierta queda pausada
+    const jornada = await prisma.$transaction(async (tx) => {
+      await tx.jornadasInspeccion.updateMany({
+        where: { usuarioId: s.id, estado: ESTADO_JORNADA.enProgreso },
+        data: { estado: ESTADO_JORNADA.pausada },
+      });
+      return tx.jornadasInspeccion.create({
+        data: {
+          usuarioId: s.id,
+          ubicacionId,
+          fecha: fechaHoyBogota(),
+          horaInicio: new Date(),
+          estado: ESTADO_JORNADA.enProgreso,
+        },
+        include: JORNADA_PARA_INSPECCION,
+      });
     });
 
     return Response.json(jornada, { status: 201 });
@@ -113,30 +121,24 @@ export async function POST(request: Request) {
   }
 }
 
+// Finalizar la jornada
 export async function PUT(request: Request) {
   try {
     const body = await request.json();
-    const { id, observacionGeneral } = body;
+    const { jornada, error } = await jornadaDeSesion(Number(body.id), await sesion());
+    if (error) return error;
+    if (!ESTADOS_ABIERTOS.includes(jornada.estado)) return jornadaCerrada(jornada.estado);
 
-    if (!id) {
-      return Response.json(
-        { message: "El ID de la jornada es obligatorio" },
-        { status: 400 }
-      );
-    }
-
-    const jornada = await prisma.jornadasInspeccion.update({
-      where: {
-        id: Number(id),
-      },
+    const actualizada = await prisma.jornadasInspeccion.update({
+      where: { id: jornada.id },
       data: {
-        estado: "finalizado",
+        estado: ESTADO_JORNADA.finalizada,
         horaFin: new Date(),
-        observacionGeneral: observacionGeneral || null,
+        observacionGeneral: body.observacionGeneral || null,
       },
     });
 
-    return Response.json(jornada);
+    return Response.json(actualizada);
   } catch {
     return Response.json(
       { message: "Error al finalizar la jornada de inspección" },

@@ -19,7 +19,8 @@ export async function generarExcelJornada(jornadaId: number) {
   }
 
   const inspecciones = await prisma.inspecciones.findMany({
-    where: { jornadaId },
+    // Los borradores del autoguardado no salen en el informe
+    where: { jornadaId, completa: true },
     include: {
       equipo: { include: { modelo: true, tipoEquipo: { select: { nombre: true } } } },
       respuestas: { include: { item: { include: { columnMapping: true } } } },
