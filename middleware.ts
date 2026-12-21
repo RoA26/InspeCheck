@@ -14,6 +14,8 @@ const permissions: Record<string, string[]> = {
   "/checklist": ["admin", "usuario"],
   "/inspeccion": ["admin", "usuario"],
   "/configuracion": ["admin"],
+  // Admin e ingeniero crean y emiten; el usuario solo ve
+  "/ordenes-compra": ["admin", "ingeniero", "usuario"],
 
   /* movil */
 };
@@ -122,6 +124,7 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/reportes") ||
     pathname.startsWith("/usuario") ||
     pathname.startsWith("/configuracion") ||
+    pathname.startsWith("/ordenes-compra") ||
     // Movil
     pathname.startsWith("/movil");
 
