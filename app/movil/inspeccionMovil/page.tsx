@@ -16,6 +16,13 @@ import {
   Search
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
+import PanelPlanoInspeccion from "@/app/components/despiece/PanelPlanoInspeccion";
+import SelectorPiezasFalla from "@/app/components/despiece/SelectorPiezasFalla";
+import ResumenEquipo, { type FallaResumen } from "@/app/components/despiece/ResumenEquipo";
+import { useInspeccionGuiada } from "@/app/components/despiece/useInspeccionGuiada";
+import { desplazarBajo } from "@/app/components/despiece/useMedia";
+import type { EstadoPieza } from "@/lib/despiece";
+import { VALOR_NA } from "@/lib/respuestas";
 
 type ChecklistItem = {
   id: number;
@@ -31,6 +38,7 @@ type Equipo = {
   id: number;
   codigo: string;
   serie: string | null;
+  modeloId: number;
   modelo: { nombre: string };
   descripcion: string | null;
   orden: number;
@@ -89,6 +97,27 @@ export default function InspeccionMovilPage() {
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [mensajeError, setMensajeError] = useState("");
+
+  // Inspección guiada sobre el despiece del modelo (si tiene plano)
+  const filaRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const cabeceraRef = useRef<HTMLDivElement>(null);
+  const [fallasGuardadas, setFallasGuardadas] = useState<{
+    equipoId: number;
+    lista: { itemId: number; piezaId: number; observacion: string | null; foto: string | null }[];
+  } | null>(null);
+  const [resumen, setResumen] = useState<{
+    codigo: string;
+    estados: Map<number, EstadoPieza>;
+    fallas: FallaResumen[];
+    esUltimo: boolean;
+  } | null>(null);
+  const guiada = useInspeccionGuiada({
+    equipo: equipos[equipoActualIdx],
+    checklist,
+    respuestas,
+    fallasGuardadas,
+    onIrA: (itemId) => desplazarBajo(filaRefs.current[itemId], cabeceraRef.current),
+  });
 
   // Carga inicial
   useEffect(() => {
@@ -184,6 +213,7 @@ export default function InspeccionMovilPage() {
         const res = await fetch(`/api/inspecciones?jornadaId=${jornada.id}&equipoId=${equipoId}`);
         const data = await res.json();
 
+        setFallasGuardadas({ equipoId, lista: data?.piezasFalla ?? [] });
         if (data) {
           setObservacionEquipo(data.observacion || "");
           const mapaRespuestas: Record<number, RespuestaForm> = {};
@@ -254,6 +284,13 @@ export default function InspeccionMovilPage() {
       return;
     }
 
+    // Ítems en falla que revisan varias piezas: hay que marcar cuál falló
+    const piezasFalla = guiada.prepararGuardado();
+    if (piezasFalla === null) {
+      setMensajeError("Marca qué pieza falló en los ítems resaltados en rojo.");
+      return;
+    }
+
     setGuardando(true);
     setMensajeError("");
 
@@ -268,6 +305,7 @@ export default function InspeccionMovilPage() {
           estado: respuestas[item.id]?.estado || "",
           observacion: respuestas[item.id]?.observacion || null,
         })),
+        piezasFalla,
       };
 
       const res = await fetch("/api/inspecciones", {
@@ -287,15 +325,31 @@ export default function InspeccionMovilPage() {
         return next;
       });
 
-      if (equipoActualIdx < equipos.length - 1) {
-        setEquipoActualIdx((idx) => idx + 1);
+      // Con plano: primero el resumen coloreado del equipo
+      if (guiada.despiece) {
+        setResumen({
+          codigo: equipos[equipoActualIdx].codigo,
+          estados: guiada.estados,
+          fallas: guiada.resumenFallas(piezasFalla),
+          esUltimo: equipoActualIdx >= equipos.length - 1,
+        });
+        window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
-        setPaso("cierre");
+        avanzarEquipo();
       }
     } catch (err) {
       setMensajeError(err instanceof Error ? err.message : "Error al guardar");
     } finally {
       setGuardando(false);
+    }
+  };
+
+  const avanzarEquipo = () => {
+    setResumen(null);
+    if (equipoActualIdx < equipos.length - 1) {
+      setEquipoActualIdx((idx) => idx + 1);
+    } else {
+      setPaso("cierre");
     }
   };
 
@@ -339,6 +393,7 @@ export default function InspeccionMovilPage() {
   };
 
   const handleRespuesta = (itemId: number, valor: string) => {
+    guiada.alResponder(itemId, respuestas[itemId]?.estado === valor ? "" : valor);
     setRespuestas((prev) => {
       const current = prev[itemId];
       // Toggle: si el valor ya está seleccionado, desmarcarlo
@@ -506,7 +561,27 @@ export default function InspeccionMovilPage() {
               </div>
             </div>
 
-            <div className="sticky top-[48px] z-20 bg-white/95 backdrop-blur-xs p-4 rounded-xl border border-slate-100 shadow-sm space-y-2.5">
+            <div ref={cabeceraRef} className="sticky top-[48px] z-20 space-y-2">
+            {guiada.despiece ? (
+              <div className="bg-white/95 backdrop-blur-xs px-4 py-2.5 rounded-xl border border-slate-100 shadow-sm flex items-center justify-between gap-3">
+                <div className="flex items-baseline gap-2 min-w-0">
+                  <h3 className="text-2xl font-black text-brand-600 tracking-tight">{equipos[equipoActualIdx].codigo}</h3>
+                  <span className="text-sm font-extrabold text-slate-700 truncate">{equipos[equipoActualIdx].modelo.nombre}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTerminoBusqueda("");
+                    setMostrarBuscador(true);
+                  }}
+                  className="p-2 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-brand-600 transition-colors"
+                  title="Buscar equipo"
+                >
+                  <Search size={18} />
+                </button>
+              </div>
+            ) : (
+            <div className="bg-white/95 backdrop-blur-xs p-4 rounded-xl border border-slate-100 shadow-sm space-y-2.5">
               <div className="flex items-center justify-between">
                 <div>
                   <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Inspeccionando Equipo</span>
@@ -548,6 +623,34 @@ export default function InspeccionMovilPage() {
               )}
               */}
             </div>
+            )}
+
+            {/* Plano del modelo: arriba, plegable, con pellizco para acercar */}
+            {guiada.despiece && (
+              <PanelPlanoInspeccion
+                despiece={guiada.despiece}
+                estados={resumen ? resumen.estados : guiada.estados}
+                resaltadas={resumen ? [] : guiada.resaltadas}
+                enfoque={resumen ? null : guiada.enfoque}
+                onMarcadorClick={resumen ? undefined : guiada.alTocarMarcador}
+                modo="superior"
+                altoPlano="h-[34dvh] min-h-[220px]"
+              />
+            )}
+            </div>
+
+            {resumen && guiada.despiece && (
+              <ResumenEquipo
+                codigo={resumen.codigo}
+                despiece={guiada.despiece}
+                fallas={resumen.fallas}
+                esUltimo={resumen.esUltimo}
+                onContinuar={avanzarEquipo}
+                onCorregir={() => setResumen(null)}
+              />
+            )}
+
+            {!resumen && (<>
 
             {/* Lista del Checklist Móvil */}
             <div className="space-y-3">
@@ -559,9 +662,40 @@ export default function InspeccionMovilPage() {
                 checklist.map((item, index) => {
                   const resp = respuestas[item.id];
                   const activeVal = resp?.estado || "";
+                  const piezasItem = guiada.piezasDeItem(item.id);
+                  const actual = Boolean(guiada.despiece) && guiada.itemActual === item.id;
+                  const faltaPieza = guiada.faltan.includes(item.id);
+                  const enFalla = guiada.clasificacion[item.id] === "falla";
+                  const botonNA = (
+                    <button
+                      type="button"
+                      onClick={() => handleRespuesta(item.id, VALOR_NA)}
+                      className={`py-2.5 rounded-lg text-base font-extrabold border transition-all ${
+                        activeVal === VALOR_NA
+                          ? "bg-graphite-400 border-graphite-400 text-white"
+                          : "bg-white border-slate-200 text-slate-500 hover:bg-slate-50"
+                      }`}
+                    >
+                      N/A
+                    </button>
+                  );
 
                   return (
-                    <div key={item.id} className="bg-white rounded-xl border border-slate-100 shadow-xs p-4 space-y-3.5">
+                    <div
+                      key={item.id}
+                      data-item={item.id}
+                      ref={(el) => {
+                        filaRefs.current[item.id] = el;
+                      }}
+                      onClick={() => guiada.elegirItem(item.id)}
+                      className={`bg-white rounded-xl border shadow-xs p-4 space-y-3.5 transition-colors ${
+                        faltaPieza
+                          ? "border-red-300 ring-2 ring-red-100"
+                          : actual
+                            ? "border-brand-300 ring-2 ring-brand-100"
+                            : "border-slate-100"
+                      }`}
+                    >
                       {/* Título de la Pregunta */}
                       <div className="flex gap-2">
                         <span className="text-sm font-bold text-brand-600 bg-brand-50 w-7 h-7 rounded-md flex items-center justify-center border border-brand-100 shrink-0 mt-0.5">
@@ -575,6 +709,31 @@ export default function InspeccionMovilPage() {
                           {item.descripcion && (
                             <p className="text-sm text-slate-400 leading-normal mt-0.5">{item.descripcion}</p>
                           )}
+                          {guiada.despiece && piezasItem.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                              {piezasItem.map((p) => {
+                                const est = guiada.estados.get(p.id) ?? "pendiente";
+                                return (
+                                  <span
+                                    key={p.id}
+                                    className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[11px] font-bold tabular-nums ${
+                                      est === "falla"
+                                        ? "bg-red-600 text-white"
+                                        : est === "ok"
+                                          ? "bg-green-600 text-white"
+                                          : est === "na"
+                                            ? "bg-graphite-400 text-white"
+                                            : est === "porDefinir"
+                                              ? "bg-white text-red-700 outline-1 outline-dashed outline-red-600"
+                                              : "bg-slate-100 text-slate-600"
+                                    }`}
+                                  >
+                                    {p.itemNumero ?? "•"}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -582,7 +741,7 @@ export default function InspeccionMovilPage() {
                       <div className="space-y-2.5">
                         {/* Botones de Respuesta */}
                         {(item.tipo === "si_no_malo" || item.tipo === "boolean") && (
-                          <div className="grid grid-cols-3 gap-1.5">
+                          <div className="grid grid-cols-4 gap-1.5">
                             {["si", "no", "malo"].map((v) => (
                               <button
                                 key={v}
@@ -593,11 +752,12 @@ export default function InspeccionMovilPage() {
                                 {v === "si" ? "Sí" : v === "no" ? "No" : "Malo"}
                               </button>
                             ))}
+                            {botonNA}
                           </div>
                         )}
 
                         {item.tipo === "ok_no" && (
-                          <div className="grid grid-cols-2 gap-1.5">
+                          <div className="grid grid-cols-3 gap-1.5">
                             {["ok", "no"].map((v) => (
                               <button
                                 key={v}
@@ -614,11 +774,12 @@ export default function InspeccionMovilPage() {
                                 {v}
                               </button>
                             ))}
+                            {botonNA}
                           </div>
                         )}
 
                         {item.tipo === "chulo_x" && (
-                          <div className="grid grid-cols-2 gap-1.5">
+                          <div className="grid grid-cols-3 gap-1.5">
                             {[
                               { key: "chulo", label: <Check size={16} className="mx-auto font-black" /> },
                               { key: "x", label: <XIcon size={16} className="mx-auto font-black" /> },
@@ -638,11 +799,12 @@ export default function InspeccionMovilPage() {
                                 {v.label}
                               </button>
                             ))}
+                            {botonNA}
                           </div>
                         )}
 
                         {item.tipo === "si_no" && (
-                          <div className="grid grid-cols-2 gap-1.5">
+                          <div className="grid grid-cols-3 gap-1.5">
                             {["si", "no"].map((v) => (
                               <button
                                 key={v}
@@ -653,6 +815,7 @@ export default function InspeccionMovilPage() {
                                 {v === "si" ? "Sí" : "No"}
                               </button>
                             ))}
+                            {botonNA}
                           </div>
                         )}
 
@@ -681,6 +844,16 @@ export default function InspeccionMovilPage() {
                             className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-[16px] md:text-sm focus:outline-none focus:ring-1 focus:ring-brand-500 focus:border-brand-500 transition-all resize-none overflow-hidden"
                           />
                         )}
+
+                        {enFalla && piezasItem.length > 0 && (
+                          <SelectorPiezasFalla
+                            piezas={piezasItem}
+                            marcadas={guiada.fallas[item.id] ?? {}}
+                            onCambio={(m) => guiada.cambiarFallas(item.id, m)}
+                            pendiente={faltaPieza}
+                            grande
+                          />
+                        )}
                       </div>
                     </div>
                   );
@@ -704,7 +877,10 @@ export default function InspeccionMovilPage() {
               <button
                 type="button"
                 disabled={equipoActualIdx === 0}
-                onClick={() => setEquipoActualIdx((idx) => Math.max(0, idx - 1))}
+                onClick={() => {
+                  setResumen(null);
+                  setEquipoActualIdx((idx) => Math.max(0, idx - 1));
+                }}
                 className="flex items-center gap-1.5 px-4 py-2.5 bg-white border border-slate-200 text-slate-600 rounded-xl text-sm font-extrabold hover:bg-slate-50 transition-colors disabled:opacity-40"
               >
                 <ChevronLeft size={16} />
@@ -721,6 +897,7 @@ export default function InspeccionMovilPage() {
                 <ChevronRight size={16} />
               </button>
             </div>
+            </>)}
           </div>
         )}
 
@@ -844,6 +1021,7 @@ export default function InspeccionMovilPage() {
                       <button
                         key={c.id}
                         onClick={() => {
+                          setResumen(null);
                           setEquipoActualIdx(i);
                           setMostrarBuscador(false);
                         }}

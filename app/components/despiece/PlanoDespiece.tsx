@@ -250,10 +250,10 @@ export default function PlanoDespiece({
             <KeepScale>
               <span className="relative flex items-center justify-center">
                 {resaltada && (
-                  <span className="absolute inline-flex h-9 w-9 rounded-full bg-brand-400/50 motion-safe:animate-ping" />
+                  <span className="absolute inline-flex h-7 w-7 sm:h-9 sm:w-9 rounded-full bg-brand-400/50 motion-safe:animate-ping" />
                 )}
                 <span
-                  className={`relative flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[11px] font-bold leading-none tabular-nums transition-[background-color,box-shadow,transform] duration-200 ${estado ? ESTILO_ESTADO[estado] : ESTILO_NEUTRO} ${resaltada ? "scale-125 ring-4 !ring-brand-400" : ""} ${activo ? "scale-125 ring-4 !ring-brand-500" : ""}`}
+                  className={`relative flex h-5 min-w-5 sm:h-6 sm:min-w-6 items-center justify-center rounded-full px-1 text-[10px] sm:text-[11px] font-bold leading-none tabular-nums transition-[background-color,box-shadow,transform] duration-200 ${estado ? ESTILO_ESTADO[estado] : ESTILO_NEUTRO} ${resaltada ? "scale-125 ring-4 !ring-brand-400" : ""} ${activo ? "scale-125 ring-4 !ring-brand-500" : ""}`}
                 >
                   {numero}
                 </span>

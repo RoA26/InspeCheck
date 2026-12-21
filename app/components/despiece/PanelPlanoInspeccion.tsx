@@ -15,6 +15,8 @@ type Props = {
   modo: "lateral" | "superior";
   encabezado?: ReactNode;
   className?: string;
+  // Alto del plano en modo superior
+  altoPlano?: string;
 };
 
 export const LEYENDA: { estado: EstadoPieza; texto: string; punto: string }[] = [
@@ -45,6 +47,7 @@ export default function PanelPlanoInspeccion({
   modo,
   encabezado,
   className = "",
+  altoPlano = "h-[40dvh] min-h-[240px]",
 }: Props) {
   const [planoElegido, setPlanoElegido] = useState(0);
   const [abierto, setAbierto] = useState(true);
@@ -65,7 +68,7 @@ export default function PanelPlanoInspeccion({
   const indice = Math.min(planoElegido, despiece.planos.length - 1);
   const plano = despiece.planos[indice];
   const cuenta = contarEstados(despiece, estados);
-  const fallas = cuenta.falla + cuenta.porDefinir;
+  const fallas = cuenta.falla;
 
   const leyenda = (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-gray-500">
@@ -73,9 +76,16 @@ export default function PanelPlanoInspeccion({
         <span key={l.estado} className="flex items-center gap-1 tabular-nums">
           <span className={`h-2.5 w-2.5 rounded-full ${l.punto}`} />
           {l.texto}
-          <span className="text-gray-400">{cuenta[l.estado] + (l.estado === "falla" ? cuenta.porDefinir : 0)}</span>
+          <span className="text-gray-400">{cuenta[l.estado]}</span>
         </span>
       ))}
+      {cuenta.porDefinir > 0 && (
+        <span className="flex items-center gap-1 tabular-nums text-red-700">
+          <span className="h-2.5 w-2.5 rounded-full bg-white outline-1 outline-dashed outline-red-600" />
+          Por definir
+          <span className="text-red-400">{cuenta.porDefinir}</span>
+        </span>
+      )}
     </div>
   );
 
@@ -158,7 +168,7 @@ export default function PanelPlanoInspeccion({
             {pestanas}
             {leyenda}
           </div>
-          <div className="h-[40dvh] min-h-[240px] border-t border-gray-100">{abierto && lienzo}</div>
+          <div className={`${altoPlano} border-t border-gray-100`}>{abierto && lienzo}</div>
         </div>
       </div>
     </div>

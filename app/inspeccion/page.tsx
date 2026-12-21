@@ -18,7 +18,7 @@ import PanelPlanoInspeccion from "@/app/components/despiece/PanelPlanoInspeccion
 import SelectorPiezasFalla from "@/app/components/despiece/SelectorPiezasFalla";
 import ResumenEquipo, { type FallaResumen } from "@/app/components/despiece/ResumenEquipo";
 import { useInspeccionGuiada } from "@/app/components/despiece/useInspeccionGuiada";
-import { desplazarSuave, useMedia } from "@/app/components/despiece/useMedia";
+import { desplazarBajo, desplazarSuave, useMedia } from "@/app/components/despiece/useMedia";
 import type { EstadoPieza } from "@/lib/despiece";
 import { VALOR_NA } from "@/lib/respuestas";
 
@@ -124,6 +124,7 @@ export default function InspeccionPage() {
 
   // Inspección guiada sobre el despiece del modelo (si tiene plano)
   const filaRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const panelRef = useRef<HTMLDivElement>(null);
   const [fallasGuardadas, setFallasGuardadas] = useState<{
     equipoId: number;
     lista: { itemId: number; piezaId: number; observacion: string | null; foto: string | null }[];
@@ -140,7 +141,8 @@ export default function InspeccionPage() {
     checklist,
     respuestas,
     fallasGuardadas,
-    onIrA: (itemId) => desplazarSuave(filaRefs.current[itemId]),
+    onIrA: (itemId) =>
+      escritorio ? desplazarSuave(filaRefs.current[itemId]) : desplazarBajo(filaRefs.current[itemId], panelRef.current),
   });
 
   // Carga inicial
@@ -550,7 +552,7 @@ export default function InspeccionPage() {
           >
             {/* Con plano: ficha compacta + plano (columna fija en escritorio, arriba y plegable en tablet) */}
             {guiada.despiece && (
-              <div className={escritorio ? "sticky top-4 h-[calc(100dvh-12rem)] min-h-[480px]" : "sticky top-0 z-20 -mx-2 px-2 pt-1 bg-gray-50/95 backdrop-blur"}>
+              <div ref={panelRef} className={escritorio ? "sticky top-4 h-[calc(100dvh-12rem)] min-h-[480px]" : "sticky top-0 z-20 -mx-2 px-2 pt-1 bg-gray-50/95 backdrop-blur"}>
                 <PanelPlanoInspeccion
                   despiece={guiada.despiece}
                   estados={resumen ? resumen.estados : guiada.estados}
@@ -667,6 +669,7 @@ export default function InspeccionPage() {
                     return (
                       <div
                         key={item.id}
+                        data-item={item.id}
                         ref={(el) => {
                           filaRefs.current[item.id] = el;
                         }}
