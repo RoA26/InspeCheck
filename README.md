@@ -372,7 +372,66 @@ El volumen sobrevive a `docker compose pull` / `up -d`, así que este paso se ha
 
 ## Códigos de piezas y órdenes de compra (fase 6)
 
-La migración `20261221170000_ordenes_compra` solo agrega tablas (`CatalogoCodigos`, `PiezaCodigo`, `OrdenCompra`, `OrdenCompraLinea`); no modifica las existentes. Despliegue: respaldo con `pg_dump`, imagen nueva, `docker compose pull` / `up -d` y `npx prisma migrate deploy`, igual que en la fase 4.
+La migración `20261221170000_ordenes_compra` solo agrega tablas (`CatalogoCodigos`, `PiezaCodigo`, `OrdenCompra`, `OrdenCompraLinea`); no modifica las existentes. La imagen instala LibreOffice (`soffice`) para el PDF de la jornada: hay que reconstruirla.
+
+### Despliegue: llevar la base local completa al VPS
+
+En este despliegue, la base del VPS se reemplaza por la base local completa (`pg_dump` / `pg_restore`) y se copia la carpeta `uploads/` (planos, imágenes heredadas y fotos de fallas).
+
+> **La restauración reemplaza todo lo que hay en el VPS**, incluidos los usuarios y sus contraseñas: quedan los de la base local. Antes del volcado, quita de la base local los datos de prueba que no deban viajar.
+
+**1. En tu PC** (los comandos funcionan en fish y en bash). `postgres-db-SIGIC` es el contenedor de Postgres local; cámbialo si el tuyo tiene otro nombre.
+
+```fish
+docker exec postgres-db-SIGIC pg_dump -U inspecheck -Fc -d inspecheck -f /tmp/inspecheck-local.backup
+docker cp postgres-db-SIGIC:/tmp/inspecheck-local.backup ./inspecheck-local.backup
+tar czf uploads-local.tgz uploads
+scp inspecheck-local.backup uploads-local.tgz root@IP_DEL_VPS:~/inspecheck/
+```
+
+**2. En el VPS, respaldar lo que hay** antes de tocar nada:
+
+```bash
+cd ~/inspecheck
+docker exec inspecheck-db pg_dump -U inspecheck -Fc -d inspecheck -f /tmp/vps-antes.backup
+docker cp inspecheck-db:/tmp/vps-antes.backup ./vps-antes-$(date +%F).backup
+docker run --rm -v inspecheck_uploads_data:/u -v "$PWD":/b alpine tar czf /b/uploads-vps-antes-$(date +%F).tgz -C /u .
+```
+
+**3. Imagen nueva y restauración de la base.** La app se detiene mientras se restaura. La restauración va en una sola transacción: borra el esquema y carga el volcado, y si algo falla no cambia nada.
+
+```bash
+docker compose pull
+docker compose up -d
+docker compose stop nextjs
+docker cp inspecheck-local.backup inspecheck-db:/tmp/inspecheck-local.backup
+docker exec inspecheck-db sh -c "( echo 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'; pg_restore --no-owner -f - /tmp/inspecheck-local.backup ) | psql -U inspecheck -d inspecheck --single-transaction -v ON_ERROR_STOP=1 -q"
+docker compose start nextjs
+```
+
+La base local ya trae todas las migraciones aplicadas, así que no hace falta `prisma migrate deploy`. Si lo corres, debe responder que no hay migraciones pendientes.
+
+**4. Planos y fotos al volumen:**
+
+```bash
+mkdir -p uploads-local
+tar xzf uploads-local.tgz -C uploads-local
+docker cp uploads-local/uploads/. inspecheck-app:/app/uploads/
+docker exec inspecheck-app ls /app/uploads
+```
+
+**5. Verificar.** Corre esta consulta en el VPS y en tu PC (con `postgres-db-SIGIC` en vez de `inspecheck-db`). Los conteos de todas las tablas deben ser iguales:
+
+```bash
+docker exec inspecheck-db psql -U inspecheck -d inspecheck -At -c "select table_name, (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I', table_name), false, true, '')))[1]::text from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by 1"
+```
+
+Luego, en la app:
+- Entra con un usuario de la base local.
+- Abre el reporte de una jornada y descarga el Excel y el PDF. El PDF prueba que LibreOffice está en la imagen.
+- Revisa que el despiece muestre los planos y que las órdenes de compra estén.
+
+Si algo sale mal, vuelve al estado anterior: copia `vps-antes-<fecha>.backup` al contenedor con `docker cp`, repite el comando de restauración del paso 3 con ese archivo y extrae `uploads-vps-antes-<fecha>.tgz` en el volumen.
 
 ### Cargar los códigos del cliente
 
