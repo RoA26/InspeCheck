@@ -370,6 +370,30 @@ El volumen sobrevive a `docker compose pull` / `up -d`, así que este paso se ha
 
 ---
 
+## Códigos de piezas y órdenes de compra (fase 6)
+
+La migración `20261221170000_ordenes_compra` solo agrega tablas (`CatalogoCodigos`, `PiezaCodigo`, `OrdenCompra`, `OrdenCompraLinea`); no modifica las existentes. Despliegue: respaldo con `pg_dump`, imagen nueva, `docker compose pull` / `up -d` y `npx prisma migrate deploy`, igual que en la fase 4.
+
+### Cargar los códigos del cliente
+
+1. **Configuración › Códigos** (solo admin): crear el catálogo `Argos (Martin)`, de tipo cliente. Es el que las órdenes usan por defecto.
+2. **Importar códigos:** subir el Excel con la hoja `Importar_InspeCheck` (o la plantilla vacía del botón **Plantilla**).
+   - Asignar a mano los modelos cuyo nombre no coincide (por ejemplo, `Destroyer (válvula)` → `DESTROY`).
+   - La vista previa separa nuevas, actualizaciones, sin cambios y no emparejadas. Las no emparejadas se pueden descargar en Excel; la importación nunca crea piezas.
+   - `sin_poliway` entra como **Revisar**. Todo se guarda en una sola transacción.
+3. Los códigos también se editan a mano en la ficha de cada pieza del despiece.
+
+### Órdenes de compra
+
+- **Órdenes** en el menú: admin e ingeniero crean, editan y emiten; el usuario solo consulta.
+- Una orden nace vacía o desde una jornada con piezas en falla (una línea por pieza; la cantidad es el número de equipos en que falló, ajustable antes de guardar).
+- En borrador, los datos de las piezas y los códigos se leen en vivo. Al **emitir**, quedan congelados. **Anular** pide motivo; **Duplicar** crea un borrador nuevo.
+- Sin precios: solo pieza, códigos y cantidad. Si falta el código aparece «sin código»; si está por revisar o es dudoso, un aviso.
+- **Excel** e **Imprimir / PDF** tienen el mismo formato. El PDF se genera desde el diálogo de impresión del navegador.
+- El respaldo JSON incluye catálogos, códigos y órdenes.
+
+---
+
 ## Setup de un VPS nuevo (desde cero)
 
 ### 1. Verificar recursos
