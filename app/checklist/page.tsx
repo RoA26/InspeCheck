@@ -10,6 +10,7 @@ import {
   ArrowUp,
   ArrowDown,
   Info,
+  TriangleAlert,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 
@@ -112,9 +113,9 @@ export default function ChecklistPage() {
     }
   };
 
+  // Las cargas cambian estado: se lanzan fuera del cuerpo del efecto
   useEffect(() => {
-    void cargarItems();
-    void cargarUbicaciones();
+    void Promise.resolve().then(() => Promise.all([cargarItems(), cargarUbicaciones()]));
   }, []);
 
   // Carga asociaciones de la ubicación seleccionada
@@ -135,7 +136,7 @@ export default function ChecklistPage() {
 
   useEffect(() => {
     if (ubicacionSeleccionada) {
-      void cargarAsociaciones(ubicacionSeleccionada);
+      void Promise.resolve().then(() => cargarAsociaciones(ubicacionSeleccionada));
     }
   }, [ubicacionSeleccionada]);
 
@@ -305,6 +306,9 @@ export default function ChecklistPage() {
     }
   };
 
+  // Ítems activos cuyas respuestas no tienen dónde ir en el formato Excel
+  const sinColumna = items.filter((it) => it.activo && !it.columnMapping?.column);
+
   const itemsDisponibles = items.filter(
     (it) => it.activo && !asociaciones.some((a) => a.itemId === it.id)
   );
@@ -352,6 +356,23 @@ export default function ChecklistPage() {
           {mensajeItem && (
             <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
               {mensajeItem}
+            </div>
+          )}
+
+          {!cargandoItems && sinColumna.length > 0 && (
+            <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              <TriangleAlert size={18} className="mt-0.5 shrink-0" />
+              <p>
+                <strong>
+                  {sinColumna.length === 1
+                    ? "1 ítem activo sin columna de Excel"
+                    : `${sinColumna.length} ítems activos sin columna de Excel`}
+                  :
+                </strong>{" "}
+                {sinColumna.map((it) => it.nombre).join(", ")}. Sus respuestas no aparecen en el formato del checklist; el
+                Excel y el PDF de la jornada las muestran aparte, en la hoja «Sin columna».
+                {esAdmin && " Asigna la columna al editar cada ítem."}
+              </p>
             </div>
           )}
 
@@ -451,7 +472,16 @@ export default function ChecklistPage() {
                           </span>
                         </td>
                         <td className="px-6 py-4 text-sm font-semibold text-blue-600">
-                          {it.columnMapping?.column ? `Columna ${it.columnMapping.column}` : "---"}
+                          {it.columnMapping?.column ? (
+                            `Columna ${it.columnMapping.column}`
+                          ) : it.activo ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-700">
+                              <TriangleAlert size={12} />
+                              Sin columna
+                            </span>
+                          ) : (
+                            "---"
+                          )}
                         </td>
                         <td className="px-6 py-4 text-sm text-gray-500">
                           {it.orden}

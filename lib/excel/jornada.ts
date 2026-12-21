@@ -5,12 +5,13 @@ import prisma from "@/lib/prisma";
 import { BRAND, tituloChecklistDiario } from "@/lib/brand";
 import { esFalla, VALOR_NA } from "@/lib/respuestas";
 import { agregarHojaPiezasFalla } from "@/lib/excel/piezasFalla";
-import { fechaCorta, relleno } from "@/lib/excel/estilos";
+import { COLOR, anchos, bordeFino, fechaCorta, filaEncabezados, filaTitulo, relleno } from "@/lib/excel/estilos";
 
 /**
  * Libro Excel de una jornada: el checklist diario sobre la plantilla
- * templates/formato_inspeccion.xlsx (17 equipos por hoja) y la hoja de piezas
- * en falla. Lo usan la descarga en Excel y la conversión a PDF.
+ * templates/formato_inspeccion.xlsx (17 equipos por hoja), la hoja «Sin columna»
+ * si hay respuestas de ítems sin columna en el formato, y la hoja de piezas en
+ * falla. Lo usan la descarga en Excel y la conversión a PDF.
  */
 
 /** Error con el estado HTTP y el mensaje que debe ver el usuario. */
@@ -74,6 +75,81 @@ async function cargarJornada(jornadaId: number) {
   return { jornada, inspecciones, reglas };
 }
 
+type InspeccionJornada = Awaited<ReturnType<typeof cargarJornada>>["inspecciones"][number];
+type RespuestaJornada = InspeccionJornada["respuestas"][number];
+type ReglaAlerta = Awaited<ReturnType<typeof cargarJornada>>["reglas"][number];
+
+/** Escribe la respuesta en la celda con el color de falla, válida o N/A. */
+function pintarRespuesta(celda: ExcelJS.Cell, resp: RespuestaJornada, regla: ReglaAlerta | undefined) {
+  const texto = textoRespuesta(resp.estado);
+  celda.value = texto;
+  const est = texto.toLowerCase().trim();
+
+  if (esFalla(resp.estado, resp.item.critico, regla)) {
+    celda.fill = relleno(ROJO);
+  } else if (VALIDAS.has(est)) {
+    celda.fill = relleno(VERDE);
+  } else if (est === VALOR_NA || est === "no_aplica" || est === "n/a") {
+    celda.fill = relleno(GRIS);
+  } else {
+    celda.fill = undefined as unknown as ExcelJS.Fill;
+  }
+}
+
+/** Ítems respondidos en la jornada que no tienen columna en el formato, por orden. */
+function itemsSinColumna(inspecciones: InspeccionJornada[]) {
+  const items = new Map<number, RespuestaJornada["item"]>();
+  for (const insp of inspecciones) {
+    for (const resp of insp.respuestas) {
+      if (!resp.item.columnMapping?.column) items.set(resp.itemId, resp.item);
+    }
+  }
+  return [...items.values()].sort((a, b) => a.orden - b.orden || a.id - b.id);
+}
+
+/**
+ * Hoja de aviso con las respuestas que no caben en el formato porque su ítem no
+ * tiene columna asignada: así no se pierden en silencio.
+ */
+function agregarHojaSinColumna(
+  workbook: ExcelJS.Workbook,
+  inspecciones: InspeccionJornada[],
+  items: RespuestaJornada["item"][],
+  titulo: string,
+  regla: (equipoId: number, itemId: number) => ReglaAlerta | undefined,
+) {
+  const ws = workbook.addWorksheet("Sin columna");
+  ws.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+  const columnas = 2 + items.length;
+
+  filaTitulo(ws, titulo, columnas, 13);
+  const nota = ws.addRow([
+    `${items.length === 1 ? "Este ítem no tiene" : "Estos ítems no tienen"} columna asignada en Configuración › Checklist, ` +
+      "así que sus respuestas no aparecen en la hoja del checklist. Asigna la columna al editar cada ítem.",
+  ]);
+  ws.mergeCells(nota.number, 1, nota.number, columnas);
+  nota.height = 32;
+  const celdaNota = nota.getCell(1);
+  celdaNota.font = { bold: true, size: 10, color: { argb: COLOR.aviso } };
+  celdaNota.fill = relleno(COLOR.avisoClaro);
+  celdaNota.alignment = { vertical: "middle", wrapText: true, indent: 1 };
+
+  filaEncabezados(ws, ["Equipo", "Modelo", ...items.map((it) => it.nombre)]);
+  for (const insp of inspecciones) {
+    const fila = ws.addRow([insp.equipo.codigo, insp.equipo.modelo.nombre]);
+    items.forEach((it, k) => {
+      const resp = insp.respuestas.find((r) => r.itemId === it.id);
+      if (resp) pintarRespuesta(fila.getCell(3 + k), resp, regla(insp.equipoId, it.id));
+    });
+    for (let c = 1; c <= columnas; c++) {
+      const celda = fila.getCell(c);
+      celda.border = bordeFino;
+      celda.alignment = { horizontal: c <= 2 ? "left" : "center", vertical: "middle" };
+    }
+  }
+  anchos(ws, [14, 16, ...items.map(() => 18)]);
+}
+
 export async function generarExcelJornada(jornadaId: number) {
   if (!Number.isInteger(jornadaId)) throw new ErrorExcel(400, "El ID de la jornada no es válido");
   const { jornada, inspecciones, reglas } = await cargarJornada(jornadaId);
@@ -133,25 +209,23 @@ export async function generarExcelJornada(jornadaId: number) {
       for (const resp of insp.respuestas) {
         const columna = resp.item.columnMapping?.column;
         if (!columna) continue;
-        const celda = fila.getCell(columna);
-        const texto = textoRespuesta(resp.estado);
-        celda.value = texto;
-        const est = texto.toLowerCase().trim();
-
-        if (esFalla(resp.estado, resp.item.critico, regla(insp.equipoId, resp.itemId))) {
-          celda.fill = relleno(ROJO);
-        } else if (VALIDAS.has(est)) {
-          celda.fill = relleno(VERDE);
-        } else if (est === VALOR_NA || est === "no_aplica" || est === "n/a") {
-          celda.fill = relleno(GRIS);
-        } else {
-          celda.fill = undefined as unknown as ExcelJS.Fill;
-        }
+        pintarRespuesta(fila.getCell(columna), resp, regla(insp.equipoId, resp.itemId));
       }
     }
   }
 
   workbook.removeWorksheet("Checklist Diario");
+
+  const sinColumna = itemsSinColumna(inspecciones);
+  if (sinColumna.length > 0) {
+    agregarHojaSinColumna(
+      workbook,
+      inspecciones,
+      sinColumna,
+      `RESPUESTAS SIN COLUMNA EN EL FORMATO · JORNADA #${jornada.id} · ${fecha}`,
+      regla,
+    );
+  }
 
   // Hoja con las piezas en falla sobre el plano de cada modelo (si las hay)
   await agregarHojaPiezasFalla(
