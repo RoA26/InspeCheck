@@ -13,7 +13,7 @@ export async function GET(request: Request) {
       include: {
         modelos: {
           orderBy: { nombre: "asc" },
-          include: { _count: { select: { equipos: true, piezas: true } } },
+          include: { _count: { select: { equipos: true, piezas: true, despieces: true } } },
         },
         _count: { select: { equipos: true } },
         plantillaHojaVida: { select: { id: true } },

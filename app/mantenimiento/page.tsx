@@ -28,7 +28,6 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import MapeoModal from "@/app/components/mantenimiento/mapeoModal";
-import DespieceInteractivo from "@/app/components/equipo/DespieceInteractivo";
 
 type ModelOption = {
   id: number;

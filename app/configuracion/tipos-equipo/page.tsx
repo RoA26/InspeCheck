@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ClipboardCheck, Pencil, Plus, Shapes, Trash2, X } from "lucide-react";
+import { ClipboardCheck, Pencil, Plus, Shapes, Trash2, Workflow, X } from "lucide-react";
 import { ICONOS_EQUIPO, IconoTipoEquipo } from "@/lib/iconos-equipo";
 
 type Modelo = {
@@ -11,7 +11,7 @@ type Modelo = {
   descripcion: string | null;
   activo: boolean;
   tipoEquipoId: number;
-  _count: { equipos: number; piezas: number };
+  _count: { equipos: number; piezas: number; despieces: number };
 };
 
 type TipoEquipo = {
@@ -308,6 +308,22 @@ export default function TiposEquipoPage() {
                             {modelo._count.piezas > 0 &&
                               ` · ${plural(modelo._count.piezas, "pieza", "piezas")}`}
                           </span>
+                          <Link
+                            href={`/configuracion/modelos/${modelo.id}/despiece`}
+                            className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors shrink-0 ${
+                              modelo._count.despieces > 0
+                                ? "border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100"
+                                : "border-dashed border-gray-300 text-gray-500 hover:border-brand-300 hover:text-brand-700"
+                            }`}
+                            title={
+                              modelo._count.despieces > 0
+                                ? "Editar el plano de despiece y sus piezas"
+                                : "Este modelo aún no tiene plano de despiece"
+                            }
+                          >
+                            <Workflow size={13} />
+                            {modelo._count.despieces > 0 ? "Despiece" : "Agregar despiece"}
+                          </Link>
                           <button
                             onClick={() => abrirModelo(tipo.id, modelo)}
                             className="p-1.5 rounded-full hover:bg-amber-50 text-amber-600 transition-colors"
