@@ -4,9 +4,10 @@ node_modules
 
 npm-debug.log
 
-.env.local
-.env.development
-.env.test
+# Variables de entorno: llegan al contenedor en tiempo de ejecución por
+# env_file (docker compose); nunca se copian dentro de la imagen
+.env
+.env.*
 
 README.md
 .github
