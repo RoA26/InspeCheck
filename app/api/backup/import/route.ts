@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { ESTADO_JORNADA } from "@/lib/jornadas";
 import { normalizarBackup } from "@/lib/backup";
 import { RUTA_PLANO, detectarImagen, escribirArchivo } from "@/lib/almacenamiento";
+import { RUTA_LOGO } from "@/lib/logos";
 import type { Prisma } from "@/app/generated/prisma/client";
 
 const ESTADOS_JORNADA: string[] = Object.values(ESTADO_JORNADA);
@@ -31,10 +32,21 @@ export async function POST(request: Request) {
       }
       archivos.push({ ruta, datos });
     }
+    // Logos (respaldos desde la fase 8). Un respaldo anterior no los trae: los
+    // logos actuales se conservan.
+    const conLogos = Array.isArray(recibido.logos);
+    for (const [ruta, a] of Object.entries((recibido.archivosLogos ?? {}) as Record<string, { base64?: string }>)) {
+      const datos = typeof a?.base64 === "string" ? Buffer.from(a.base64, "base64") : null;
+      if (!RUTA_LOGO.test(ruta) || !datos || !detectarImagen(datos)) {
+        return NextResponse.json({ message: `Imagen de logo no válida en el respaldo: ${ruta}` }, { status: 400 });
+      }
+      archivos.push({ ruta, datos });
+    }
 
     // Iniciar una transacción para asegurar que todas las operaciones se realicen correctamente (si una falla, se revierte todo)
     await prisma.$transaction(async (tx) => {
       // 1. Eliminar todo en orden inverso de claves foráneas
+      if (conLogos) await tx.logo.deleteMany();
       await tx.ordenCompraLinea.deleteMany();
       await tx.ordenCompra.deleteMany();
       await tx.piezaCodigo.deleteMany();
@@ -181,6 +193,10 @@ export async function POST(request: Request) {
       if (ordenes.length > 0) await tx.ordenCompra.createMany({ data: ordenes });
       const lineas = conFechas<Prisma.OrdenCompraLineaCreateManyInput>(data.ordenCompraLineas, ["createdAt", "updatedAt"]);
       if (lineas.length > 0) await tx.ordenCompraLinea.createMany({ data: lineas });
+      if (conLogos) {
+        const logos = conFechas<Prisma.LogoCreateManyInput>(data.logos, ["createdAt", "updatedAt"]);
+        if (logos.length > 0) await tx.logo.createMany({ data: logos });
+      }
 
       // 3. Resetear las secuencias de auto-incremento (SERIAL) de Postgres
       const tablesToReset = [
@@ -212,6 +228,7 @@ export async function POST(request: Request) {
         "PiezaCodigo",
         "OrdenCompra",
         "OrdenCompraLinea",
+        "Logo",
       ];
 
       for (const table of tablesToReset) {
@@ -226,7 +243,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       message:
         archivos.length > 0
-          ? `Base de datos restaurada correctamente (${archivos.length} ${archivos.length === 1 ? "imagen de plano" : "imágenes de planos"})`
+          ? `Base de datos restaurada correctamente (${archivos.length} ${archivos.length === 1 ? "imagen" : "imágenes"} de planos y logos)`
           : "Base de datos restaurada correctamente",
     });
   } catch (error) {

@@ -7,6 +7,7 @@ import {
   ClipboardList,
   Factory,
   FileText,
+  ImageIcon,
   LayoutDashboard,
   MapPin,
   Shapes,
@@ -58,9 +59,13 @@ export const SECCIONES_MENU: SeccionMenu[] = [
         etiqueta: "Tipos de equipo",
         icono: Shapes,
         roles: ADMIN,
-        activo: (p) => p.startsWith("/configuracion") && !p.startsWith("/configuracion/catalogos-codigos"),
+        activo: (p) =>
+          p.startsWith("/configuracion") &&
+          !p.startsWith("/configuracion/catalogos-codigos") &&
+          !p.startsWith("/configuracion/logos"),
       },
       { href: "/configuracion/catalogos-codigos", etiqueta: "Códigos", icono: Tags, roles: ADMIN, activo: (p) => p.startsWith("/configuracion/catalogos-codigos") },
+      { href: "/configuracion/logos", etiqueta: "Logo de la empresa", icono: ImageIcon, roles: ADMIN, activo: (p) => p.startsWith("/configuracion/logos") },
       { href: "/usuario", etiqueta: "Usuario Config", icono: UserCog, roles: ADMIN, activo: (p) => p.startsWith("/usuario") },
     ],
   },
