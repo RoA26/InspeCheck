@@ -117,7 +117,7 @@ export default function JornadasAbiertas({
                     {ajena && <> · <span className="font-semibold text-gray-700">{j.usuario.user}</span></>}
                   </p>
                   <p className="text-xs text-gray-500">
-                    {j.equiposCompletos} de {j.equiposTotal} equipos completos
+                    {j.equiposCompletos} de {j.equiposTotal} equipos resueltos
                     {j.equipoActual && <> · quedó en <span className="font-semibold text-gray-700">{j.equipoActual.codigo}</span></>}
                   </p>
                 </div>
@@ -183,7 +183,7 @@ export default function JornadasAbiertas({
             <>
               Jornada #{aCancelar.id} en {aCancelar.ubicacion.nombre}
               {aCancelar.usuarioId !== miId && <> (de {aCancelar.usuario.user})</>}, con {aCancelar.equiposCompletos} de{" "}
-              {aCancelar.equiposTotal} equipos completos.
+              {aCancelar.equiposTotal} equipos resueltos (completos o «no aplica»).
             </>
           }
           onConfirmar={(m) => void confirmarCancelacion(m)}
