@@ -526,6 +526,34 @@ El PDF de la jornada se sigue convirtiendo con LibreOffice, pero de a una conver
 
 ---
 
+## Mejoras de uso (fase 8b)
+
+### Despliegue
+
+Una migración nueva (`20261222090000_equipo_no_aplica`) agrega a `Inspecciones` dos columnas con valor por defecto (`noAplica`, `motivoNoAplica`). No cambia filas existentes. Se aplica como las anteriores (`prisma migrate deploy`), con su respaldo previo. No hay paquetes nuevos.
+
+### Ubicaciones
+
+- El detalle de cada ubicación lista sus equipos en el orden del recorrido: código, modelo, serie, estado y fecha de la última inspección válida. En el teléfono salen como tarjetas.
+- Cada equipo enlaza a su detalle en Equipos (`/equipos?equipo=ID` abre ese equipo).
+- La tabla de ubicaciones muestra cuántos equipos tiene cada una (todos, también los inactivos).
+
+### Inspección: selección libre y «no aplica»
+
+- Arriba de la inspección hay un selector desplegable con buscador (código, modelo o serie) y filtros por estado: **pendiente**, **en curso** (autoguardado a medias), **completo** y **N/A**. Con él se salta a cualquier equipo; la lupa de la ficha abre el mismo selector.
+- **Siguiente** guarda el equipo y lleva al próximo que falte en el orden del recorrido. Si los que faltan quedaron atrás, vuelve al principio y lo avisa. Sin ninguno pendiente, pasa al cierre.
+- **No aplica** marca el equipo con un motivo obligatorio (fuera de servicio, sin acceso…):
+  - Cuenta como resuelto para finalizar, pero **no como inspección**: no entra en el dashboard, el historial ni el Excel. En Reportes sale como «No aplica» con su motivo.
+  - Lo ya respondido se conserva. Si después se responde el checklist, la marca se quita sola; también hay un botón **Quitar «no aplica»**.
+- **Finalizar** queda deshabilitado mientras falten equipos y dice cuántos («Finalizar · faltan 3»). El servidor también lo exige: si falta alguno responde 409 con la lista.
+- El autoguardado, pausar y retomar siguen igual. Antes de marcar «no aplica» se envía lo pendiente del dispositivo, así que hace falta conexión para marcarlo.
+
+### Reportes: Ver PDF
+
+Junto a **Excel** está **Ver PDF**, que abre el PDF de la jornada en el visor del navegador, en una pestaña nueva. Es la misma conversión con LibreOffice, en la misma cola (`GET /api/reportes/inspeccion/[id]/pdf?ver=1`). Si la cola está llena o la conversión falla, la pestaña muestra el motivo y un botón para reintentar.
+
+---
+
 ## Setup de un VPS nuevo (desde cero)
 
 ### 1. Verificar recursos
