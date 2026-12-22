@@ -161,3 +161,56 @@ export function DialogoCancelarJornada({
     </Dialogo>
   );
 }
+
+/** Motivo obligatorio para marcar un equipo como «no aplica» en la jornada. */
+export function DialogoNoAplica({
+  codigo,
+  onConfirmar,
+  onCerrar,
+  ocupado,
+  error,
+}: {
+  codigo: string;
+  onConfirmar: (motivo: string) => void;
+  onCerrar: () => void;
+  ocupado?: boolean;
+  error?: string;
+}) {
+  const [motivo, setMotivo] = useState("");
+  const [intento, setIntento] = useState(false);
+  const vacio = !motivo.trim();
+  return (
+    <Dialogo titulo={`${codigo}: no aplica`} onCerrar={onCerrar} ocupado={ocupado}>
+      <div className="text-sm text-gray-600 space-y-2">
+        <p>
+          El equipo cuenta como resuelto para finalizar la jornada, pero <strong>no como inspección</strong>: no
+          entra en el dashboard ni en el Excel. Lo que ya se haya respondido se conserva.
+        </p>
+        <p>Si después lo respondes, la marca se quita sola.</p>
+      </div>
+      <label className="block space-y-1">
+        <span className="text-xs font-semibold text-gray-500">Motivo</span>
+        <textarea
+          data-foco
+          value={motivo}
+          onChange={(e) => setMotivo(e.target.value)}
+          maxLength={500}
+          rows={3}
+          placeholder="Ej.: fuera de servicio, sin acceso, en reparación"
+          className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 resize-none"
+        />
+        {intento && vacio && <span className="text-xs text-red-600">Escribe el motivo.</span>}
+      </label>
+      {error && <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
+      <Botones
+        confirmar="Marcar no aplica"
+        onConfirmar={() => {
+          setIntento(true);
+          if (!vacio) onConfirmar(motivo.trim());
+        }}
+        onCerrar={onCerrar}
+        ocupado={ocupado}
+      />
+    </Dialogo>
+  );
+}

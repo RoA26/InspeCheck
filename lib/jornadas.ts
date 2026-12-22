@@ -23,6 +23,25 @@ export const INSPECCION_VALIDA = {
   jornada: { estado: { not: ESTADO_JORNADA.cancelada } },
 };
 
+/** Equipos que entran en el recorrido de una ubicación: todos menos los inactivos. */
+export const EQUIPO_EN_RECORRIDO = { NOT: { estado: { equals: "inactivo", mode: "insensitive" as const } } };
+
+/** Inspección que ya resuelve el equipo en su jornada: completa o marcada «no aplica». */
+export const EQUIPO_RESUELTO = { OR: [{ completa: true }, { noAplica: true }] };
+
+/** Equipos del recorrido de la jornada que todavía no están completos ni marcados «no aplica». */
+export async function equiposSinResolver(jornada: { id: number; ubicacionId: number }) {
+  return prisma.equipo.findMany({
+    where: {
+      ubicacionId: jornada.ubicacionId,
+      ...EQUIPO_EN_RECORRIDO,
+      inspecciones: { none: { jornadaId: jornada.id, ...EQUIPO_RESUELTO } },
+    },
+    select: { id: true, codigo: true },
+    orderBy: [{ orden: "asc" }, { codigo: "asc" }],
+  });
+}
+
 // Lo que necesita la pantalla de inspección para abrir una jornada
 export const JORNADA_PARA_INSPECCION = {
   ubicacion: { select: { id: true, nombre: true } },
