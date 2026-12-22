@@ -92,39 +92,6 @@ export default function Impresion({ jornada, detalles }: ImpresionProps) {
     }
   };
 
-  const exportarAPDF = async () => {
-    try {
-      const res = await fetch(`/api/reportes/inspeccion/${jornada.id}/pdf`);
-      if (!res.ok) {
-        // El servidor explica el motivo (por ejemplo, otra conversión en curso)
-        const data = await res.json().catch(() => null);
-        throw new Error(data?.message || "No se pudo generar el archivo PDF");
-      }
-
-      const blob = await res.blob();
-
-      const fechaJornada = new Date(jornada.fecha);
-      const day = String(fechaJornada.getUTCDate()).padStart(2, "0");
-      const month = String(fechaJornada.getUTCMonth() + 1).padStart(2, "0");
-      const year = fechaJornada.getUTCFullYear();
-      const fechaFormateada = `${day}-${month}-${year}`;
-
-      const cleanUbicacion = jornada.ubicacion.nombre
-        .replace(/[^a-zA-Z0-9]/g, "_")
-        .slice(0, 10);
-      const filename = `Inspeccion_${jornada.id}_${cleanUbicacion}_${fechaFormateada}.pdf`;
-
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = filename;
-      link.click();
-      URL.revokeObjectURL(url);
-    } catch (error: any) {
-      alert("Error al descargar el PDF: " + error.message);
-    }
-  };
-
   return (
     <div className="flex flex-wrap items-center gap-2.5">
       {/* Botón Excel */}
@@ -138,16 +105,17 @@ export default function Impresion({ jornada, detalles }: ImpresionProps) {
         <span className="sm:hidden">Excel</span>
       </button>
 
-      {/* Botón PDF 
-      <button
-        onClick={exportarAPDF}
-        className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-lg text-xs font-bold shadow-xs transition-all cursor-pointer border border-slate-600"
-        title={`Descargar PDF oficial ${BRAND.nombre}`}
+      {/* PDF en el visor del navegador: mismo formato que el Excel, convertido con LibreOffice (en cola) */}
+      <a
+        href={`/api/reportes/inspeccion/${jornada.id}/pdf?ver=1`}
+        target="_blank"
+        rel="noopener"
+        className="flex items-center gap-1.5 px-3 py-1.5 bg-graphite-700 hover:bg-graphite-800 text-white rounded-lg text-xs font-bold shadow-xs transition-all"
+        title="Abrir el PDF de la jornada en una pestaña nueva (puede tardar unos segundos)"
       >
         <FileText size={14} />
-        <span>Exportar PDF (Formato Oficial)</span>
-      </button>
-      */}
+        <span>Ver PDF</span>
+      </a>
     </div>
   );
 }
